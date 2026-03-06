@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
-import { isLeagueMember } from '@/lib/leagueHelpers';
+import { isLeagueMember, isLeagueAdmin } from '@/lib/leagueHelpers';
 
 export async function GET(
   request: NextRequest,
@@ -172,31 +172,43 @@ export async function PATCH(
       );
     }
 
-    // Only creator can edit session
-    if (filmSession.creatorId !== session.user.id) {
+    // Only creator or league admin can edit session
+    const isCreator = filmSession.creatorId === session.user.id;
+    const isAdmin = await isLeagueAdmin(session.user.id, filmSession.leagueId);
+    if (!isCreator && !isAdmin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const body = await request.json();
-    const { week } = body;
+    const { week, countTowardsStats } = body;
 
-    // Validate week
-    let validatedWeek: number | null = null;
-    if (week !== null && week !== undefined && week !== '') {
-      const weekNum = parseInt(week);
-      if (isNaN(weekNum) || weekNum < 1 || weekNum > 52) {
-        return NextResponse.json(
-          { error: 'Week must be a number between 1 and 52' },
-          { status: 400 }
-        );
+    const data: Record<string, any> = {};
+
+    // Validate and set week if provided
+    if (week !== undefined) {
+      let validatedWeek: number | null = null;
+      if (week !== null && week !== '') {
+        const weekNum = parseInt(week);
+        if (isNaN(weekNum) || weekNum < 1 || weekNum > 52) {
+          return NextResponse.json(
+            { error: 'Week must be a number between 1 and 52' },
+            { status: 400 }
+          );
+        }
+        validatedWeek = weekNum;
       }
-      validatedWeek = weekNum;
+      data.week = validatedWeek;
+    }
+
+    // Set countTowardsStats if provided
+    if (typeof countTowardsStats === 'boolean') {
+      data.countTowardsStats = countTowardsStats;
     }
 
     // Update session
     const updatedSession = await prisma.filmSession.update({
       where: { id },
-      data: { week: validatedWeek },
+      data,
       include: {
         teamA: {
           select: {

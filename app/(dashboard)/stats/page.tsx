@@ -53,6 +53,7 @@ export default function StatsPage() {
     sortBy: 'goals' as 'goals' | 'assists' | 'combined' | 'goalsPerGame' | 'assistsPerGame' | 'combinedPerGame',
     viewMode: 'cumulative' as 'cumulative' | 'singleGame',
     singleGameCategory: 'points' as 'points' | 'assists' | 'combined',
+    includeHidden: false,
   });
 
   const isGuest = (session?.user as any)?.isGuest || false;
@@ -100,6 +101,9 @@ export default function StatsPage() {
       params.append('viewMode', filters.viewMode);
       if (filters.viewMode === 'singleGame') {
         params.append('singleGameCategory', filters.singleGameCategory);
+      }
+      if (filters.includeHidden) {
+        params.append('includeHidden', 'true');
       }
 
       const response = await fetch(`/api/stats?${params.toString()}`);

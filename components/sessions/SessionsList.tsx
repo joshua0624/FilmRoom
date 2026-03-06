@@ -7,6 +7,7 @@ import { CreateSessionModal } from './CreateSessionModal';
 import { SessionCard } from './SessionCard';
 import { ListSkeleton } from '@/components/common/SkeletonLoader';
 import { Button } from '@/components/common/Button';
+import { useLeague } from '@/contexts/LeagueContext';
 
 interface FilmSession {
   id: string;
@@ -19,6 +20,8 @@ interface FilmSession {
   teamBColor: string;
   createdAt: string;
   week: number | null;
+  countTowardsStats: boolean;
+  leagueId: string;
   shareToken: string;
   teamA: {
     id: string;
@@ -43,6 +46,7 @@ interface FilmSession {
 export const SessionsList = () => {
   const router = useRouter();
   const { data: session } = useSession();
+  const { leagues } = useLeague();
   const [sessions, setSessions] = useState<FilmSession[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -83,6 +87,19 @@ export const SessionsList = () => {
         s.id === sessionId ? { ...s, week } : s
       )
     );
+  };
+
+  const handleToggleStats = (sessionId: string, countTowardsStats: boolean) => {
+    setSessions((prevSessions) =>
+      prevSessions.map((s) =>
+        s.id === sessionId ? { ...s, countTowardsStats } : s
+      )
+    );
+  };
+
+  const isLeagueAdminForSession = (sessionItem: FilmSession): boolean => {
+    const league = leagues.find(l => l.id === sessionItem.leagueId);
+    return league?.creatorId === session?.user?.id;
   };
 
   if (isLoading) {
@@ -133,8 +150,10 @@ export const SessionsList = () => {
               key={sessionItem.id}
               session={sessionItem}
               userId={session?.user?.id}
+              isLeagueAdmin={isLeagueAdminForSession(sessionItem)}
               onDelete={handleDelete}
               onWeekUpdate={handleWeekUpdate}
+              onToggleStats={handleToggleStats}
             />
           ))}
         </div>

@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
-import { Trash2, Edit } from 'lucide-react';
+import { Trash2, Edit, Eye, EyeOff } from 'lucide-react';
+import { toast } from 'sonner';
 import { EditSessionWeekModal } from './EditSessionWeekModal';
 
 interface SessionCardProps {
@@ -18,6 +19,7 @@ interface SessionCardProps {
     teamBColor: string;
     createdAt: string;
     week: number | null;
+    countTowardsStats: boolean;
     teamA: {
       id: string;
       name: string;
@@ -38,14 +40,18 @@ interface SessionCardProps {
     };
   };
   userId?: string;
+  isLeagueAdmin?: boolean;
   onDelete?: (sessionId: string) => void;
   onWeekUpdate?: (sessionId: string, week: number | null) => void;
+  onToggleStats?: (sessionId: string, countTowardsStats: boolean) => void;
 }
 
-export const SessionCard = ({ session, userId, onDelete, onWeekUpdate }: SessionCardProps) => {
+export const SessionCard = ({ session, userId, isLeagueAdmin, onDelete, onWeekUpdate, onToggleStats }: SessionCardProps) => {
   const router = useRouter();
   const isCreator = userId === session.creator.id;
+  const canEdit = isCreator || isLeagueAdmin;
   const [isEditWeekModalOpen, setIsEditWeekModalOpen] = useState(false);
+  const [isTogglingStats, setIsTogglingStats] = useState(false);
 
   const handleClick = () => {
     router.push(`/sessions/${session.id}`);
@@ -77,6 +83,32 @@ export const SessionCard = ({ session, userId, onDelete, onWeekUpdate }: Session
     }
   };
 
+  const handleToggleStats = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isTogglingStats) return;
+
+    setIsTogglingStats(true);
+    try {
+      const newValue = !session.countTowardsStats;
+      const response = await fetch(`/api/sessions/${session.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ countTowardsStats: newValue }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update session');
+      }
+
+      toast.success(newValue ? 'Session will count towards stats' : 'Session hidden from stats');
+      onToggleStats?.(session.id, newValue);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update session');
+    } finally {
+      setIsTogglingStats(false);
+    }
+  };
+
   const handleWeekUpdate = (updatedWeek: number | null) => {
     if (onWeekUpdate) {
       onWeekUpdate(session.id, updatedWeek);
@@ -100,8 +132,22 @@ export const SessionCard = ({ session, userId, onDelete, onWeekUpdate }: Session
         }
       }}
     >
-      {isCreator && onDelete && (
+      {canEdit && (
         <div className="absolute top-4 right-4 flex gap-2">
+          <button
+            onClick={handleToggleStats}
+            disabled={isTogglingStats}
+            className={`p-2 transition-colors rounded-md ${
+              session.countTowardsStats
+                ? 'text-text-tertiary hover:text-yellow-500 hover:bg-yellow-500/10'
+                : 'text-yellow-500 hover:text-yellow-400 hover:bg-yellow-500/10'
+            }`}
+            aria-label={session.countTowardsStats ? 'Hide from stats' : 'Include in stats'}
+            title={session.countTowardsStats ? 'Hide from stats' : 'Include in stats'}
+            tabIndex={0}
+          >
+            {session.countTowardsStats ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+          </button>
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -113,21 +159,23 @@ export const SessionCard = ({ session, userId, onDelete, onWeekUpdate }: Session
           >
             <Edit className="w-4 h-4" />
           </button>
-          <button
-            onClick={handleDelete}
-            className="p-2 text-text-tertiary hover:text-red-500 transition-colors rounded-md hover:bg-red-500/10"
-            aria-label="Delete session"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                e.stopPropagation();
-                handleDelete(e as unknown as React.MouseEvent);
-              }
-            }}
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          {isCreator && onDelete && (
+            <button
+              onClick={handleDelete}
+              className="p-2 text-text-tertiary hover:text-red-500 transition-colors rounded-md hover:bg-red-500/10"
+              aria-label="Delete session"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleDelete(e as unknown as React.MouseEvent);
+                }
+              }}
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       )}
 
@@ -153,6 +201,11 @@ export const SessionCard = ({ session, userId, onDelete, onWeekUpdate }: Session
         {session.week && (
           <span className="ml-2 px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full font-medium">
             Week {session.week}
+          </span>
+        )}
+        {!session.countTowardsStats && (
+          <span className="ml-2 px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-full font-medium">
+            Hidden from stats
           </span>
         )}
       </div>

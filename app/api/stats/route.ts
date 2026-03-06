@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
     const maxAssistsPerGame = searchParams.get('maxAssistsPerGame');
     const viewMode = searchParams.get('viewMode') || 'cumulative';
     const singleGameCategory = searchParams.get('singleGameCategory') || 'points';
+    const includeHidden = searchParams.get('includeHidden') === 'true';
 
     // Validate required leagueId parameter
     if (!leagueId) {
@@ -79,6 +80,7 @@ export async function GET(request: NextRequest) {
         { teamAId: { not: null } },
         { teamBId: { not: null } },
       ],
+      ...(includeHidden ? {} : { countTowardsStats: true }),
     };
 
     // Build AND conditions array

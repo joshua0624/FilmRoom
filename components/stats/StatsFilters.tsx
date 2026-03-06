@@ -32,6 +32,7 @@ interface StatsFiltersProps {
     sortBy: 'goals' | 'assists' | 'combined' | 'goalsPerGame' | 'assistsPerGame' | 'combinedPerGame';
     viewMode: 'cumulative' | 'singleGame';
     singleGameCategory: 'points' | 'assists' | 'combined';
+    includeHidden: boolean;
   };
   onFiltersChange: (filters: {
     weeks: string[];
@@ -40,6 +41,7 @@ interface StatsFiltersProps {
     sortBy: 'goals' | 'assists' | 'combined' | 'goalsPerGame' | 'assistsPerGame' | 'combinedPerGame';
     viewMode: 'cumulative' | 'singleGame';
     singleGameCategory: 'points' | 'assists' | 'combined';
+    includeHidden: boolean;
   }) => void;
   league?: League | null;
 }
@@ -288,6 +290,18 @@ export const StatsFilters = ({ filters, onFiltersChange, league }: StatsFiltersP
       </div>
         </>
       )}
+
+      <div className="mt-4 pt-4 border-t border-border">
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={filters.includeHidden}
+            onChange={(e) => onFiltersChange({ ...filters, includeHidden: e.target.checked })}
+            className="w-4 h-4 rounded border-border text-accent-primary focus:ring-accent-primary"
+          />
+          <span className="text-sm text-text-secondary">Include hidden sessions</span>
+        </label>
+      </div>
     </div>
   );
 };

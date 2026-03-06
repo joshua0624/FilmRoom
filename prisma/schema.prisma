@@ -82,6 +82,7 @@ model FilmSession {
   creatorId       String
   leagueId        String
   week            Int?
+  countTowardsStats Boolean @default(true)
   createdAt       DateTime  @default(now())
   shareToken      String    @unique
 
