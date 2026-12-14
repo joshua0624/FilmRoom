@@ -59,7 +59,7 @@ export default function StatsPage() {
     <>
       {guest ? (
         <nav className="between sheet">
-          <Link href="/guest" className="brand text-accent-primary">
+          <Link href="/guest?browse=1" className="brand text-accent-primary">
             FilmRoom
           </Link>
           <span className="stamp">Viewer</span>

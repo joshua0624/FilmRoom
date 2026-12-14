@@ -1,14 +1,30 @@
 import { prisma } from '@/lib/prisma';
-import { currentSeason } from '@/lib/seasons';
+import { currentSeason, newestFirst } from '@/lib/seasons';
+import { defaultLeagueId } from '@/lib/defaultLeague';
+
+// Public entry is limited to the current season of one designated public league.
+export async function entrySeason(invite: string) {
+  if (!invite) {
+    return prisma.season.findFirst({
+      where: { leagueId: defaultLeagueId, league: { isPublic: true } },
+      orderBy: [...newestFirst], select: { id: true },
+    });
+  }
+  const season = await prisma.season.findUnique({ where: { invite }, select: { leagueId: true, id: true } });
+  if (!season || (await currentSeason(season.leagueId)).id !== season.id) return null;
+  return season;
+}
 
 // Never reuse a password account or take an account ID from the browser.
 export async function rosterLogin(invite: string, playerId: string) {
-  if (!invite || !playerId) return null;
+  if (!playerId) return null;
+  const season = await entrySeason(invite);
+  if (!season) return null;
   const player = await prisma.player.findFirst({
-    where: { id: playerId, team: { season: { invite } } },
+    where: { id: playerId, team: { seasonId: season.id } },
     include: { team: { include: { season: true } } },
   });
-  if (!player || (await currentSeason(player.team.leagueId)).id !== player.team.seasonId) return null;
+  if (!player) return null;
   const label = `${player.name} · ${player.team.name} · ${player.team.season.name}`;
   const collision = await prisma.user.findUnique({ where: { username: label }, select: { id: true } });
   const user = await prisma.user.upsert({

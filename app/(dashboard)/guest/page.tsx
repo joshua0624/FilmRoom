@@ -1,5 +1,6 @@
 'use client';
 
+import { defaultLeagueId } from '@/lib/defaultLeague';
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -57,12 +58,17 @@ export default function GuestPage() {
       }
 
       const data = await response.json();
+      const home = data.find((league: League) => league.id === defaultLeagueId);
+      if (home && !new URLSearchParams(window.location.search).has('browse')) {
+        localStorage.setItem('guest_league', JSON.stringify(home));
+        router.replace('/stats');
+        return;
+      }
       setLeagues(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
-    } finally {
-      setIsLoading(false);
     }
+    setIsLoading(false);
   };
 
   const handleLeagueSelect = (league: League) => {

@@ -9,8 +9,8 @@ export const authOptions: NextAuthOptions = {
       id: 'roster', name: 'Roster',
       credentials: { invite: { type: 'text' }, playerId: { type: 'text' } },
       async authorize(credentials) {
-        if (!credentials?.invite || !credentials.playerId) return null;
-        return rosterLogin(credentials.invite, credentials.playerId);
+        if (!credentials?.playerId) return null;
+        return rosterLogin(credentials.invite ?? '', credentials.playerId);
       },
     }),
     CredentialsProvider({

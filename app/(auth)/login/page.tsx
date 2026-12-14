@@ -12,7 +12,7 @@ const input = 'w-full rounded-md border border-border bg-bg-primary px-4 py-3';
 
 export default function Login() {
   const { status } = useSession();
-  const [invite, setInvite] = useState('');
+  const [invite, setInvite] = useState<string | null>(null);
   const [roster, setRoster] = useState<Roster | null>(null);
   const [team, setTeam] = useState('');
   const [admin, setAdmin] = useState(false);
@@ -32,17 +32,24 @@ export default function Login() {
       location.replace('/');
       return;
     }
-    setInvite(link || localStorage.getItem('filmroom_invite') || '');
+    setInvite(link || (location.search.includes('switch=1') && remembered) || '');
   }, [status]);
 
   useEffect(() => {
-    if (!invite) return;
+    if (invite === null) return;
     const controller = new AbortController();
     setBusy(true);
     fetch('/api/roster', { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ invite }) }).then(async response => {
       const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (response.status === 404 && invite) {
+        localStorage.removeItem('filmroom_invite');
+        setInvite('');
+        return;
+      }
       if (!response.ok) throw new Error(data.error);
+      if (!invite) localStorage.removeItem('filmroom_invite');
       setRoster(data);
     }).catch(e => { if (!controller.signal.aborted) setError(e.message); })
       .finally(() => { if (!controller.signal.aborted) setBusy(false); });
@@ -82,12 +89,12 @@ export default function Login() {
           <button className="text-accent-secondary" onClick={() => setTeam('')}>← {selected.name} · Change team</button>
           {!selected.players.length && <p>No players added yet.</p>}
           {selected.players.map(p => <button key={p.id} className={button} disabled={busy}
-            onClick={() => enter('roster', { invite, playerId: p.id }, '/')}>{p.name}</button>)}
+            onClick={() => enter('roster', { invite: invite ?? '', playerId: p.id }, '/')}>{p.name}</button>)}
         </> : roster.teams.map(t => <button className={button} key={t.id} onClick={() => setTeam(t.id)}>
           <span className="inline-block w-3 h-3 rounded-full mr-3" style={{ background: t.color }} />{t.name}
         </button>)}
         {!roster.teams.length && <p>No teams added yet.</p>}
-      </> : <p>{busy ? 'Loading teams…' : 'Open your league’s player link to select your team and name.'}</p>}
+      </> : error ? <button className={button} onClick={() => location.reload()}>Retry loading teams</button> : <p>Loading teams…</p>}
       {error && <p role="alert" className="text-red-400">{error}</p>}
       <button disabled={busy} className={button} onClick={() => enter('credentials',
         { username: 'guest', password: 'guest-mode-access' }, '/guest')}>Continue as a viewer</button>
