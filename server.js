@@ -1,3 +1,4 @@
+const { validTicket } = require('./lib/room');
 const { createServer } = require('http');
 const { parse } = require('url');
 const next = require('next');
@@ -39,85 +40,21 @@ app.prepare().then(() => {
   io.on('connection', (socket) => {
     console.log('Client connected:', socket.id);
 
-    // Join a session room
-    socket.on('join-session', (sessionId) => {
-      socket.join(`session-${sessionId}`);
-      console.log(`Socket ${socket.id} joined session-${sessionId}`);
+    socket.on('join-session', ticket => {
+      if (!validTicket(ticket)) return;
+      socket.join('session-' + ticket.sessionId);
+      if (ticket.contributor) socket.join('controllers-' + ticket.sessionId);
     });
-
-    // Leave a session room
-    socket.on('leave-session', (sessionId) => {
-      socket.leave(`session-${sessionId}`);
-      console.log(`Socket ${socket.id} left session-${sessionId}`);
+    socket.on('leave-session', id => {
+      socket.leave('session-' + id);
+      socket.leave('controllers-' + id);
     });
-
-    // Handle playback updates (play/pause/seek)
-    socket.on('playback-update', (data) => {
-      const { sessionId, time, playing } = data;
-      socket.to(`session-${sessionId}`).emit('playback-sync', {
-        time,
-        playing,
-      });
+    socket.on('playback-update', data => {
+      if (!data || typeof data.sessionId !== 'string' || !Number.isFinite(data.time) ||
+          typeof data.playing !== 'boolean' || !socket.rooms.has('controllers-' + data.sessionId)) return;
+      socket.to('session-' + data.sessionId).emit('playback-sync', { time: data.time, playing: data.playing });
     });
-
-    // Broadcast point creation to other clients in the session
-    socket.on('point-created', (data) => {
-      const sessionId = data.sessionId || data.session?.id;
-      if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('point-created', data);
-      }
-    });
-
-    // Broadcast point update to other clients in the session
-    socket.on('point-updated', (data) => {
-      const sessionId = data.sessionId || data.session?.id;
-      if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('point-updated', data);
-      }
-    });
-
-    // Broadcast point deletion to other clients in the session
-    socket.on('point-deleted', (data) => {
-      const sessionId = data.sessionId;
-      const pointId = typeof data === 'string' ? data : data.pointId;
-      if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('point-deleted', pointId);
-      }
-    });
-
-    // Broadcast note creation to other clients in the session
-    socket.on('note-created', (data) => {
-      const sessionId = data.sessionId || data.session?.id;
-      if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('note-created', data);
-      }
-    });
-
-    // Broadcast note update to other clients in the session
-    socket.on('note-updated', (data) => {
-      const sessionId = data.sessionId || data.session?.id;
-      if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('note-updated', data);
-      }
-    });
-
-    // Broadcast note deletion to other clients in the session
-    socket.on('note-deleted', (data) => {
-      const sessionId = data.sessionId;
-      const noteId = typeof data === 'string' ? data : data.noteId;
-      if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('note-deleted', noteId);
-      }
-    });
-
-    // Broadcast point permission changes to other clients in the session
-    socket.on('point-permission-changed', (data) => {
-      const sessionId = data.sessionId;
-      if (sessionId) {
-        socket.to(`session-${sessionId}`).emit('point-permission-changed', data);
-      }
-    });
-
+    // Only HTTP handlers broadcast persistent changes after successful writes.
     socket.on('disconnect', () => {
       console.log('Client disconnected:', socket.id);
     });
@@ -128,7 +65,7 @@ app.prepare().then(() => {
       console.error(err);
       process.exit(1);
     })
-    .listen(port, () => {
+    .listen(port, process.env.FILMROOM_BIND_HOST, () => {
       console.log(`> Ready on http://${hostname}:${port}`);
     });
 });

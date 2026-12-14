@@ -1,194 +1,99 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { signIn } from 'next-auth/react';
+import { useEffect, useState } from 'react';
+import { signIn, useSession } from 'next-auth/react';
 
-const LoginForm = () => {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [formData, setFormData] = useState({
-    username: '',
-    password: '',
-  });
+type Roster = {
+  name: string; league: { name: string };
+  teams: { id: string; name: string; color: string; players: { id: string; name: string }[] }[];
+};
+const button = 'w-full rounded-md border border-border px-4 py-3 text-left hover:border-accent-primary disabled:opacity-50';
+const input = 'w-full rounded-md border border-border bg-bg-primary px-4 py-3';
+
+export default function Login() {
+  const { status } = useSession();
+  const [invite, setInvite] = useState('');
+  const [roster, setRoster] = useState<Roster | null>(null);
+  const [team, setTeam] = useState('');
+  const [admin, setAdmin] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const selected = roster?.teams.find(t => t.id === team);
 
   useEffect(() => {
-    if (searchParams.get('signup') === 'success') {
-      // Success message can be shown if needed
+    const link = new URLSearchParams(location.hash.slice(1)).get('join');
+    if (status === 'loading') return;
+    const remembered = localStorage.getItem('filmroom_invite');
+    if (link) {
+      localStorage.setItem('filmroom_invite', link);
+      history.replaceState(null, '', link === remembered ? '/login' : '/login?switch=1');
     }
-  }, [searchParams]);
+    if (status === 'authenticated' && !location.search.includes('switch=1')) {
+      location.replace('/');
+      return;
+    }
+    setInvite(link || localStorage.getItem('filmroom_invite') || '');
+  }, [status]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (!invite) return;
+    const controller = new AbortController();
+    setBusy(true);
+    fetch('/api/roster', { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invite }) }).then(async response => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      setRoster(data);
+    }).catch(e => { if (!controller.signal.aborted) setError(e.message); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, [invite]);
+
+  async function enter(provider: string, credentials: Record<string, string>, destination: string) {
     setError('');
-    setLoading(true);
-
+    setBusy(true);
     try {
-      const result = await signIn('credentials', {
-        username: formData.username,
-        password: formData.password,
-        redirect: false,
-      });
-
-      if (result?.error) {
-        setError('Invalid username or password');
-      } else {
-        router.push('/teams');
-      }
-    } catch (err) {
-      setError('Something went wrong. Please try again.');
-    } finally {
-      setLoading(false);
+      const result = await signIn(provider, { ...credentials, redirect: false });
+      if (!result?.ok || result.error) throw new Error('Unable to sign in. Check your selection or credentials.');
+      localStorage.removeItem('filmroom_active_league');
+      location.replace(destination);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Please try again.');
+      setBusy(false);
     }
-  };
+  }
 
-  const handleGuestMode = async () => {
-    setError('');
-    setLoading(true);
-
-    try {
-      const result = await signIn('credentials', {
-        username: 'guest',
-        password: 'guest-mode-access',
-        redirect: false,
-      });
-
-      if (result?.error) {
-        setError('Failed to enter guest mode. Please try again.');
-      } else {
-        router.push('/guest');
-      }
-    } catch (err) {
-      setError('Something went wrong. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="min-h-screen bg-slate-900 flex items-center justify-center px-4">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-slate-100 mb-2">
-            🎬 FilmRoom
-          </h1>
-          <p className="text-slate-400">Ultimate Frisbee Film Analysis</p>
-        </div>
-
-        {/* Auth Card */}
-        <div className="bg-slate-800 rounded-lg shadow-xl p-8">
-          <h2 className="text-2xl font-semibold text-slate-100 mb-6">
-            Welcome Back
-          </h2>
-
-          {error && (
-            <div className="bg-red-500/10 border border-red-500 rounded-md p-3 mb-4">
-              <p className="text-red-500 text-sm">{error}</p>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Username Input */}
-            <div>
-              <label
-                htmlFor="username"
-                className="block text-sm font-medium text-slate-300 mb-1.5"
-              >
-                Username
-              </label>
-              <input
-                type="text"
-                id="username"
-                value={formData.username}
-                onChange={(e) =>
-                  setFormData({ ...formData, username: e.target.value })
-                }
-                className="w-full h-11 px-4 bg-slate-700 border border-slate-600 rounded-md text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                placeholder="Enter your username"
-                required
-                disabled={loading}
-              />
-            </div>
-
-            {/* Password Input */}
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-slate-300 mb-1.5"
-              >
-                Password
-              </label>
-              <input
-                type="password"
-                id="password"
-                value={formData.password}
-                onChange={(e) =>
-                  setFormData({ ...formData, password: e.target.value })
-                }
-                className="w-full h-11 px-4 bg-slate-700 border border-slate-600 rounded-md text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                placeholder="Enter your password"
-                required
-                disabled={loading}
-              />
-            </div>
-
-            {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-11 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-medium rounded-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? 'Logging in...' : 'Log In'}
-            </button>
-          </form>
-
-          {/* Divider */}
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-600"></div>
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-slate-800 text-slate-400">or</span>
-            </div>
-          </div>
-
-          {/* Guest Mode Button */}
-          <button
-            type="button"
-            onClick={handleGuestMode}
-            disabled={loading}
-            className="w-full h-11 bg-slate-700 hover:bg-slate-600 active:scale-[0.98] text-slate-200 font-medium rounded-md transition-all disabled:opacity-50 disabled:cursor-not-allowed border border-slate-600"
-          >
-            Continue as Guest
-          </button>
-
-          {/* Sign Up Link */}
-          <div className="mt-6 text-center">
-            <p className="text-slate-400 text-sm">
-              Don't have an account?{' '}
-              <Link
-                href="/signup"
-                className="text-blue-500 hover:text-blue-400 hover:underline font-medium"
-              >
-                Sign Up
-              </Link>
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default function LoginPage() {
-  return (
-    <Suspense fallback={<div>Loading...</div>}>
-      <LoginForm />
-    </Suspense>
-  );
+  return <main className="min-h-screen flex items-center justify-center p-5 bg-bg-primary text-text-primary">
+    <section className="w-full max-w-md space-y-4 rounded-lg border border-border bg-bg-secondary p-6">
+      <h1 className="text-2xl text-accent-primary font-bold">FilmRoom</h1>
+      {admin ? <form className="space-y-3" onSubmit={e => {
+        e.preventDefault();
+        const form = new FormData(e.currentTarget);
+        void enter('credentials', { username: String(form.get('username')), password: String(form.get('password')) }, '/');
+      }}>
+        <h2>Account sign-in</h2>
+        <input required className={input} name="username" autoComplete="username" placeholder="Username" />
+        <input required type="password" className={input} name="password" autoComplete="current-password" placeholder="Password" />
+        <button disabled={busy} className={button}>Sign in</button>
+      </form> : roster ? <>
+        <p className="text-text-secondary">{roster.league.name} · {roster.name}</p>
+        <h2 className="text-xl font-semibold">{selected ? 'Who are you?' : 'Which team are you on?'}</h2>
+        {selected ? <>
+          <button className="text-accent-secondary" onClick={() => setTeam('')}>← {selected.name} · Change team</button>
+          {!selected.players.length && <p>No players added yet.</p>}
+          {selected.players.map(p => <button key={p.id} className={button} disabled={busy}
+            onClick={() => enter('roster', { invite, playerId: p.id }, '/')}>{p.name}</button>)}
+        </> : roster.teams.map(t => <button className={button} key={t.id} onClick={() => setTeam(t.id)}>
+          <span className="inline-block w-3 h-3 rounded-full mr-3" style={{ background: t.color }} />{t.name}
+        </button>)}
+        {!roster.teams.length && <p>No teams added yet.</p>}
+      </> : <p>{busy ? 'Loading teams…' : 'Open your league’s player link to select your team and name.'}</p>}
+      {error && <p role="alert" className="text-red-400">{error}</p>}
+      <button disabled={busy} className={button} onClick={() => enter('credentials',
+        { username: 'guest', password: 'guest-mode-access' }, '/guest')}>Continue as a viewer</button>
+      <button className="text-sm text-text-secondary" onClick={() => { setAdmin(!admin); setError(''); }}>
+        {admin ? 'Back to players' : 'Admin or existing account'}
+      </button>
+    </section>
+  </main>;
 }
-

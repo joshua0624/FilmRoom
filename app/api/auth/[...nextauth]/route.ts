@@ -1,9 +1,18 @@
+import { rosterLogin } from '@/lib/roster';
 import NextAuth, { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { getUserByUsername, verifyPassword } from '@/lib/auth';
 
 export const authOptions: NextAuthOptions = {
   providers: [
+    CredentialsProvider({
+      id: 'roster', name: 'Roster',
+      credentials: { invite: { type: 'text' }, playerId: { type: 'text' } },
+      async authorize(credentials) {
+        if (!credentials?.invite || !credentials.playerId) return null;
+        return rosterLogin(credentials.invite, credentials.playerId);
+      },
+    }),
     CredentialsProvider({
       name: 'Credentials',
       credentials: {
@@ -26,7 +35,7 @@ export const authOptions: NextAuthOptions = {
 
         const user = await getUserByUsername(credentials.username);
 
-        if (!user) {
+        if (!user?.passwordHash || user.rosterId) {
           return null;
         }
 
@@ -49,6 +58,7 @@ export const authOptions: NextAuthOptions = {
   ],
   session: {
     strategy: 'jwt',
+    maxAge: 90 * 24 * 60 * 60,
   },
   pages: {
     signIn: '/login',
@@ -58,6 +68,7 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
+        token.isRoster = Boolean(user.isRoster);
         token.name = user.name;
         token.isGuest = user.id === 'guest';
       }
@@ -67,7 +78,8 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         session.user.id = token.id as string;
         session.user.name = token.name as string;
-        (session.user as any).isGuest = token.isGuest || false;
+        session.user.isGuest = Boolean(token.isGuest);
+        session.user.isRoster = Boolean(token.isRoster);
       }
       return session;
     },

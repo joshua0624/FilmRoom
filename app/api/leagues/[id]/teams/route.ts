@@ -1,3 +1,4 @@
+import { currentSeason } from '@/lib/seasons';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
@@ -31,6 +32,7 @@ export async function GET(
 
     const teams = await prisma.team.findMany({
       where: {
+        seasonId: (await currentSeason(leagueId)).id,
         leagueId,
       },
       include: {
@@ -119,6 +121,7 @@ export async function POST(
 
     const team = await prisma.team.create({
       data: {
+        seasonId: (await currentSeason(leagueId)).id,
         name: name.trim(),
         color: finalColor,
         creatorId: session.user.id,

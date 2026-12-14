@@ -10,18 +10,14 @@ export async function isLeagueMember(
   userId: string,
   leagueId: string
 ): Promise<boolean> {
-  const team = await prisma.team.findFirst({
-    where: {
-      leagueId,
-      members: {
-        some: {
-          userId,
-        },
-      },
-    },
-  });
-
-  return !!team;
+  if (userId === 'guest') return false;
+  return Boolean(await prisma.league.findFirst({
+    where: { id: leagueId, OR: [
+      { creatorId: userId },
+      { admins: { some: { userId, isAdmin: true } } },
+      { teams: { some: { members: { some: { userId } } } } },
+    ] }, select: { id: true },
+  }));
 }
 
 /**

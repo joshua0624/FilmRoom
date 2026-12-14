@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(publicLeagues);
+    return NextResponse.json(publicLeagues.map(({ passwordHash, ...league }) => league));
   } catch (error) {
     console.error('Error fetching browsable leagues:', error);
     return NextResponse.json(

@@ -21,7 +21,7 @@ export const CreateNoteModal = ({
   timestamp,
   onSuccess,
 }: CreateNoteModalProps) => {
-  console.log('CreateNoteModal render - isOpen:', isOpen, 'timestamp:', timestamp);
+
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [visibility, setVisibility] = useState<'PUBLIC' | 'TEAM_ONLY'>('PUBLIC');
@@ -135,7 +135,7 @@ export const CreateNoteModal = ({
 
       const data = await response.json();
       setNoteId(data.id);
-      toast.success('Note created successfully!');
+
       onSuccess(data);
       // Don't close modal or reset form - allow user to continue editing with auto-save
     } catch (err) {

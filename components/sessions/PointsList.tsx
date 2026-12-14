@@ -13,7 +13,9 @@ interface Team {
   }>;
 }
 
+export type GamePoint = Point;
 interface Point {
+  version: number;
   id: string;
   timestamp: number;
   teamId: string | null;
@@ -36,8 +38,6 @@ interface PointsListProps {
   teamBCustomName: string | null;
   teamAColor: string;
   teamBColor: string;
-  userId: string;
-  isLeagueAdmin?: boolean;
   onPointClick: (timestamp: number) => void;
   onPointUpdated: (point: Point) => void;
   onPointDeleted: (pointId: string) => void;
@@ -52,13 +52,15 @@ export const PointsList = ({
   teamBCustomName,
   teamAColor,
   teamBColor,
-  userId,
-  isLeagueAdmin = false,
   onPointClick,
   onPointUpdated,
   onPointDeleted,
   readOnly = false,
 }: PointsListProps) => {
+  const [player, setPlayer] = useState('');
+  const players = [...new Set(points.flatMap(p => [p.scorerName, p.assisterName])
+    .filter((name): name is string => Boolean(name) && name !== 'Unassisted'))].sort();
+  const selected = players.includes(player) ? player : '';
   const [editingPoint, setEditingPoint] = useState<Point | null>(null);
 
   const formatTime = (seconds: number) => {
@@ -68,7 +70,7 @@ export const PointsList = ({
   };
 
   const handleDelete = async (pointId: string) => {
-    if (!confirm('Are you sure you want to delete this point?')) {
+    if (!confirm('Remove this point? You can restore it from game history.')) {
       return;
     }
 
@@ -78,11 +80,12 @@ export const PointsList = ({
         `/api/sessions/${sessionId}/points/${pointId}`,
         {
           method: 'DELETE',
+          headers: { 'If-Match': String(points.find(p => p.id === pointId)?.version) },
         }
       );
 
       if (!response.ok) {
-        throw new Error('Failed to delete point');
+        throw new Error((await response.json()).error || 'Failed to remove point');
       }
 
       onPointDeleted(pointId);
@@ -102,37 +105,22 @@ export const PointsList = ({
     return teamIdentifier === 'A' ? teamAColor : teamBColor;
   };
 
-  if (points.length === 0) {
-    return (
-      <div className="bg-bg-secondary border border-border rounded-lg p-4">
-        <h3 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-          <svg className="w-5 h-5 text-accent-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          Points Timeline
-        </h3>
-        <p className="text-text-secondary text-sm">No points marked yet.</p>
-      </div>
-    );
-  }
-
+  if (!points.length) return <p className="stamp py-4">No points recorded yet.</p>;
   return (
-    <div className="bg-bg-secondary border border-border rounded-lg p-4">
-      <h3 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-        <svg className="w-5 h-5 text-accent-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        Points Timeline
-      </h3>
-      <div className="space-y-3">
+    <div>
+      <select aria-label="Filter goals and assists by player" value={selected}
+        onChange={e => setPlayer(e.target.value)}
+        className="w-full mb-3 rounded border border-border bg-bg-primary p-2 text-text-primary">
+        <option value="">All players</option>
+        {players.map(name => <option key={name}>{name}</option>)}
+      </select>
+      <div className="divide-y divide-border">
         {points
-          .filter((point, index, self) => 
-            index === self.findIndex((p) => p.id === point.id)
-          )
+          .filter(p => !selected || p.scorerName === selected || p.assisterName === selected)
           .map((point) => (
             <div
               key={point.id}
-              className="flex items-start gap-3 p-3 bg-bg-primary rounded cursor-pointer transition-colors hover:bg-bg-tertiary/50"
+              className="flex items-start gap-2 py-3 bg-bg-primary rounded cursor-pointer transition-colors hover:bg-bg-tertiary/50"
               onClick={() => onPointClick(point.timestamp)}
               role="button"
               tabIndex={0}
@@ -151,8 +139,8 @@ export const PointsList = ({
                 aria-label={`${getTeamName(point.teamIdentifier)} color`}
               />
               <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-sm text-accent-secondary font-medium">
+                <div className="flex items-center flex-wrap gap-2 mb-1">
+                  <span className="stamp">
                     {formatTime(point.timestamp)}
                   </span>
                   <span className="text-text-tertiary">•</span>
@@ -164,12 +152,13 @@ export const PointsList = ({
                     </>
                   )}
                 </div>
+                <p className="text-xs text-text-secondary">Recorded by {point.markedBy.username}</p>
                 {point.notes && (
                   <p className="text-sm text-text-secondary mb-1">{point.notes}</p>
                 )}
               </div>
-              {!readOnly && (isLeagueAdmin || point.markedBy.id === userId) && (
-                <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+              {!readOnly && (
+                <div className="flex gap-2" onClick={(e) => e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
                   <button
                     onClick={() => setEditingPoint(point)}
                     className="text-xs text-accent-secondary hover:text-accent-primary transition-colors p-1"
@@ -182,7 +171,7 @@ export const PointsList = ({
                     className="text-xs text-red-500 hover:text-red-400 transition-colors p-1"
                     aria-label="Delete point"
                   >
-                    Delete
+                    Remove
                   </button>
                 </div>
               )}

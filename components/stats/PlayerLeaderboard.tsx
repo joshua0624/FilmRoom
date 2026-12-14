@@ -1,216 +1,119 @@
 'use client';
-
-interface PlayerStats {
-  playerName: string;
-  goals: number;
-  assists: number;
-  gamesPlayed: number;
-  pointsPerGame?: number;
-  assistsPerGame?: number;
-  singleGameValue?: number;
-  sessionId?: string;
-  week?: number | null;
-  opponent?: string | null;
-}
-
-interface PlayerLeaderboardProps {
-  stats: PlayerStats[];
-  viewMode: 'cumulative' | 'singleGame';
-  singleGameCategory: 'points' | 'assists' | 'combined';
-}
-
-export const PlayerLeaderboard = ({ stats, viewMode, singleGameCategory }: PlayerLeaderboardProps) => {
-  if (stats.length === 0) {
+import Link from 'next/link';
+import { ArrowDown, ArrowUp, ArrowUpDown, CirclePlay } from 'lucide-react';
+import { columns, value, type Column, type Line, type Sort } from '@/lib/leaderboard';
+const labels: Record<Column, string> = {
+  playerName: 'Player',
+  goals: 'G',
+  assists: 'A',
+  combined: 'G+A',
+  gamesPlayed: 'GP',
+  goalsPerGame: 'G/GP',
+  assistsPerGame: 'A/GP',
+  combinedPerGame: 'G+A/GP',
+  week: 'Week',
+};
+export function PlayerLeaderboard({
+  rows,
+  sort,
+  setSort,
+  season,
+  viewer,
+  single,
+  watch,
+  colors,
+  gameLinks,
+}: {
+  rows: Line[];
+  sort: Sort;
+  setSort: (s: Sort) => void;
+  season: string;
+  viewer: boolean;
+  single: boolean;
+  watch: (p: Line) => void;
+  colors: Map<string, string>;
+  gameLinks: Map<string, string>;
+}) {
+  const keys: Column[] = single
+    ? ['playerName', 'week', 'goals', 'assists', 'combined']
+    : [
+        'playerName',
+        'gamesPlayed',
+        'goals',
+        'assists',
+        'combined',
+        'goalsPerGame',
+        'assistsPerGame',
+        'combinedPerGame',
+      ];
+  function header(key: Column) {
+    const active = sort.key === key;
+    const Icon = active ? (sort.ascending ? ArrowUp : ArrowDown) : ArrowUpDown;
     return (
-      <div className="bg-bg-secondary border border-border rounded-lg p-8 text-center text-text-secondary">
-        No statistics available for the selected filters.
-      </div>
+      <th
+        key={key}
+        scope="col"
+        aria-sort={active ? (sort.ascending ? 'ascending' : 'descending') : 'none'}
+      >
+        <button
+          aria-label={'Sort by ' + columns[key]}
+          title={columns[key]}
+          onClick={() => setSort({ key, ascending: active ? !sort.ascending : key === 'playerName' })}
+        >
+          {labels[key]}
+          <Icon size={13} />
+        </button>
+      </th>
     );
   }
-
-  const getCategoryLabel = () => {
-    if (viewMode === 'singleGame') {
-      if (singleGameCategory === 'points') return 'Points in Game';
-      if (singleGameCategory === 'assists') return 'Assists in Game';
-      if (singleGameCategory === 'combined') return 'Points + Assists';
-    }
-    return '';
-  };
-
   return (
-    <div className="bg-bg-secondary border border-border rounded-lg overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="min-w-full">
-          <thead className="bg-bg-primary border-b border-border">
-            <tr>
-              <th
-                scope="col"
-                className="px-6 py-4 text-left text-sm font-semibold text-text-secondary uppercase tracking-wider"
-              >
-                Rank
-              </th>
-              <th
-                scope="col"
-                className="px-6 py-4 text-left text-sm font-semibold text-text-secondary uppercase tracking-wider"
-              >
-                Player Name
-              </th>
-              {viewMode === 'singleGame' ? (
-                <>
-                  <th
-                    scope="col"
-                    className="px-6 py-4 text-left text-sm font-semibold text-text-secondary uppercase tracking-wider"
-                  >
-                    Week
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-6 py-4 text-left text-sm font-semibold text-text-secondary uppercase tracking-wider"
-                  >
-                    Opponent
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-6 py-4 text-right text-sm font-semibold text-text-secondary uppercase tracking-wider"
-                  >
-                    {getCategoryLabel()}
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-6 py-4 text-right text-sm font-semibold text-text-secondary uppercase tracking-wider"
-                  >
-                    Goals
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-6 py-4 text-right text-sm font-semibold text-text-secondary uppercase tracking-wider"
-                  >
-                    Assists
-                  </th>
-                </>
-              ) : (
-                <>
-                  <th
-                    scope="col"
-                    className="px-6 py-4 text-right text-sm font-semibold text-text-secondary uppercase tracking-wider"
-                  >
-                    Goals
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-6 py-4 text-right text-sm font-semibold text-text-secondary uppercase tracking-wider"
-                  >
-                    Assists
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-6 py-4 text-right text-sm font-semibold text-text-secondary uppercase tracking-wider"
-                  >
-                    Games Played
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-6 py-4 text-right text-sm font-semibold text-text-secondary uppercase tracking-wider"
-                  >
-                    Points/Game
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-6 py-4 text-right text-sm font-semibold text-text-secondary uppercase tracking-wider"
-                  >
-                    Assists/Game
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-6 py-4 text-right text-sm font-semibold text-text-secondary uppercase tracking-wider"
-                  >
-                    Goals + Assists/Game
-                  </th>
-                </>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {stats.map((player, index) => {
-              const isTopThree = index < 3;
-              return (
-                <tr
-                  key={viewMode === 'singleGame' && player.sessionId ? `${player.playerName}-${player.sessionId}` : `${player.playerName}-${index}`}
-                  className="transition-colors hover:bg-bg-tertiary/50"
-                >
-                  <td className="px-6 py-4 whitespace-nowrap text-sm">
-                    <span className={`font-bold ${isTopThree ? 'text-accent-secondary' : 'text-text-primary'}`}>
-                      {index + 1}
-                    </span>
-                    {index === 0 && (
-                      <span className="ml-2 text-xl" aria-label="Top player">
-                        🥇
-                      </span>
-                    )}
-                    {index === 1 && (
-                      <span className="ml-2 text-xl" aria-label="Second place">
-                        🥈
-                      </span>
-                    )}
-                    {index === 2 && (
-                      <span className="ml-2 text-xl" aria-label="Third place">
-                        🥉
-                      </span>
-                    )}
+    <div className="rank-scroll" tabIndex={0} aria-label="Player standings">
+      <table className="rank-table">
+        <thead>
+          <tr>{keys.map(header)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => {
+            const link = '/profile?' + new URLSearchParams({ player: row.playerId, season });
+            const name = <b>{row.playerName}</b>;
+            return (
+              <tr key={row.playerId + ':' + (row.sessionId || '')}>
+                <td>
+                  <div className="rank-name">
+                    <span className="stamp">{i + 1}</span>
+                    <i className="dot" style={{ background: colors.get(row.playerId) || '#97b4b9' }} />
+                    <div className="grow">
+                      {viewer ? name : <Link href={link}>{name}</Link>}
+                      {row.sessionId && (
+                        <Link className="block stamp" href={gameLinks.get(row.sessionId)!}>
+                          {row.opponent} ↗
+                        </Link>
+                      )}
+                    </div>
+                    <button
+                      disabled={!row.goals && !row.assists}
+                      onClick={() => watch(row)}
+                      title="Watch highlights"
+                      aria-label={'Watch ' + row.playerName + ' highlights'}
+                    >
+                      <CirclePlay size={19} />
+                    </button>
+                  </div>
+                </td>
+                {keys.slice(1).map((k) => (
+                  <td key={k} data-active={k === sort.key} title={columns[k]}>
+                    {k.endsWith('PerGame')
+                      ? Number(value(row, k)).toFixed(2)
+                      : k === 'week'
+                        ? (row.week ?? '—')
+                        : value(row, k)}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-text-primary">
-                    {player.playerName}
-                  </td>
-                  {viewMode === 'singleGame' ? (
-                    <>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary">
-                        {player.week ? `Week ${player.week}` : '-'}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-text-primary">
-                        {player.opponent || '-'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-accent-secondary text-right">
-                        {player.singleGameValue ?? 0}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary text-right">
-                        {player.goals}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary text-right">
-                        {player.assists}
-                      </td>
-                    </>
-                  ) : (
-                    <>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-accent-secondary text-right">
-                        {player.goals}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary text-right">
-                        {player.assists}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary text-right">
-                        {player.gamesPlayed}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary text-right">
-                        {player.pointsPerGame?.toFixed(2) ?? '0.00'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-text-primary text-right">
-                        {player.assistsPerGame?.toFixed(2) ?? '0.00'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-accent-secondary text-right">
-                        {((player.pointsPerGame ?? 0) + (player.assistsPerGame ?? 0)).toFixed(2)}
-                      </td>
-                    </>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
-};
-
-
-
-
+}

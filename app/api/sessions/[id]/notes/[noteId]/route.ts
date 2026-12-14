@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
 import { emitToSession } from '@/lib/socket';
-import { isLeagueAdmin } from '@/lib/leagueHelpers';
+import { isLeagueAdmin, isLeagueMember } from '@/lib/leagueHelpers';
 
 export async function PATCH(
   request: NextRequest,
@@ -38,6 +38,9 @@ export async function PATCH(
     // Users can edit if they are:
     // 1. A league admin (or league creator)
     // 2. The user who created the note
+    if (!await isLeagueMember(session.user.id, note.session.leagueId)) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    }
     const isAdmin = await isLeagueAdmin(session.user.id, note.session.leagueId);
     const isNoteCreator = note.createdByUserId === session.user.id;
 
@@ -67,7 +70,7 @@ export async function PATCH(
     });
 
     // Emit socket event for real-time sync
-    emitToSession(id, 'note-updated', updatedNote);
+    emitToSession(id, 'notes-changed', null);
 
     return NextResponse.json(updatedNote);
   } catch (error) {
@@ -110,6 +113,9 @@ export async function DELETE(
     // Users can delete if they are:
     // 1. A league admin (or league creator)
     // 2. The user who created the note
+    if (!await isLeagueMember(session.user.id, note.session.leagueId)) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    }
     const isAdmin = await isLeagueAdmin(session.user.id, note.session.leagueId);
     const isNoteCreator = note.createdByUserId === session.user.id;
 
@@ -125,7 +131,7 @@ export async function DELETE(
     });
 
     // Emit socket event for real-time sync
-    emitToSession(id, 'note-deleted', noteId);
+    emitToSession(id, 'notes-changed', null);
 
     return NextResponse.json({ success: true });
   } catch (error) {

@@ -1,3 +1,5 @@
+import { currentSeason, seasonFilter } from '@/lib/seasons';
+import { attendanceFor } from '@/lib/attendance';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
@@ -45,8 +47,29 @@ export async function GET(request: NextRequest) {
       const sessions = await prisma.filmSession.findMany({
         where: {
           leagueId,
+          ...await seasonFilter(leagueId, searchParams.get('season')),
         },
         include: {
+          season: { select: { name: true } },
+          ...(!isGuest && searchParams.get('detail') === 'score' ? {
+            points: {
+              where: { deletedAt: null },
+              select: { id: true, timestamp: true, teamIdentifier: true },
+            },
+          } : {}),
+          ...(!isGuest && searchParams.get('detail') === 'film' ? {
+            attendance: { select: { teamId: true, athlete: { select: { id: true, name: true } } } },
+            points: {
+              where: { deletedAt: null },
+              orderBy: [{ timestamp: 'asc' as const }, { id: 'asc' as const }],
+              select: {
+                id: true, timestamp: true, teamIdentifier: true, teamId: true,
+                scorerName: true, assisterName: true,
+                scorer: { select: { id: true, name: true } },
+                assister: { select: { id: true, name: true } },
+              },
+            },
+          } : {}),
           teamA: {
             select: {
               id: true,
@@ -69,7 +92,7 @@ export async function GET(request: NextRequest) {
           },
           _count: {
             select: {
-              points: true,
+              points: { where: { deletedAt: null } },
               notes: true,
             },
           },
@@ -120,7 +143,7 @@ export async function GET(request: NextRequest) {
         },
         _count: {
           select: {
-            points: true,
+            points: { where: { deletedAt: null } },
             notes: true,
           },
         },
@@ -230,10 +253,12 @@ export async function POST(request: NextRequest) {
       week = null;
     }
 
+    const season = await currentSeason(leagueId);
+
     // Validate team IDs if provided (must belong to the league)
     if (teamAId) {
       const teamA = await prisma.team.findUnique({
-        where: { id: teamAId },
+        where: { id: teamAId, seasonId: season.id },
         select: {
           id: true,
           leagueId: true,
@@ -257,7 +282,7 @@ export async function POST(request: NextRequest) {
 
     if (teamBId) {
       const teamB = await prisma.team.findUnique({
-        where: { id: teamBId },
+        where: { id: teamBId, seasonId: season.id },
         select: {
           id: true,
           leagueId: true,
@@ -279,12 +304,16 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const attendance = await attendanceFor(teamAId, teamBId, body.absentPlayerIds ?? []);
+    if (!attendance) return NextResponse.json({ error: 'Check teams and attendance' }, { status: 400 });
+
     // Generate unique share token
     const shareToken = randomBytes(32).toString('hex');
 
     const filmSession = await prisma.filmSession.create({
       data: {
         youtubeUrl,
+        seasonId: season.id,
         leagueId,
         teamAId: teamAId || null,
         teamBId: teamBId || null,
@@ -294,6 +323,8 @@ export async function POST(request: NextRequest) {
         teamBColor,
         creatorId: session.user.id,
         shareToken,
+        attendanceRecorded: true,
+        attendance: { create: attendance },
         week,
       },
       include: {

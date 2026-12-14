@@ -1,8 +1,11 @@
 'use client';
 
+import { SeasonPicker } from '@/components/common/SeasonPicker';
+
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { useLeague } from '@/contexts/LeagueContext';
 import { Users } from 'lucide-react';
 import { Navigation } from '@/components/common/Navigation';
 import { CreateTeamModal } from '@/components/teams/CreateTeamModal';
@@ -20,6 +23,9 @@ interface Team {
 }
 
 export default function TeamsPage() {
+  const { activeLeague } = useLeague();
+  const [season, setSeason] = useState('');
+  useEffect(() => setSeason(''), [activeLeague?.id]);
   const router = useRouter();
   const { data: session, status } = useSession();
   const [teams, setTeams] = useState<Team[]>([]);
@@ -40,11 +46,11 @@ export default function TeamsPage() {
       }
       fetchTeams();
     }
-  }, [status, session, router]);
+  }, [status, session, router, activeLeague?.id, season]);
 
   const fetchTeams = async () => {
     try {
-      const response = await fetch('/api/teams');
+      const response = await fetch(activeLeague ? `/api/teams?leagueId=${activeLeague.id}&season=${season}` : '/api/teams');
       if (!response.ok) {
         throw new Error('Failed to fetch teams');
       }
@@ -75,7 +81,7 @@ export default function TeamsPage() {
       
       {/* Main Content */}
       <main className="max-w-[1280px] mx-auto px-6 py-6">
-        {/* Page Header */}
+        <SeasonPicker leagueId={activeLeague?.id} value={season} onChange={setSeason} manage />
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold text-text-primary">Your Teams</h1>
@@ -83,12 +89,12 @@ export default function TeamsPage() {
               Manage your teams and rosters
             </p>
           </div>
-          <Button
+          {!season && !session.user.isRoster && <Button
             variant="primary"
             onClick={() => setShowCreateModal(true)}
           >
             Create Team
-          </Button>
+          </Button>}
         </div>
 
         {/* Teams Grid */}
@@ -101,12 +107,12 @@ export default function TeamsPage() {
             <p className="text-text-secondary mb-6">
               Create your first team to get started
             </p>
-            <Button
+            {!season && !session.user.isRoster && <Button
               variant="primary"
               onClick={() => setShowCreateModal(true)}
             >
               Create Team
-            </Button>
+            </Button>}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">

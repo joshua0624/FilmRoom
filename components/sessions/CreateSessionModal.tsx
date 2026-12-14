@@ -5,7 +5,9 @@ import { validateYouTubeUrl, validateTeamName, validateColor } from '@/lib/valid
 import { toast } from 'sonner';
 import { useLeague } from '@/contexts/LeagueContext';
 
-interface Team {
+import { AttendancePicker, type Roster } from './AttendancePicker';
+
+interface Team extends Roster {
   id: string;
   name: string;
   color: string;
@@ -31,6 +33,7 @@ export const CreateSessionModal = ({
   const [teamBCustomName, setTeamBCustomName] = useState('');
   const [teamAColor, setTeamAColor] = useState('#3B82F6');
   const [teamBColor, setTeamBColor] = useState('#EF4444');
+  const [absent, setAbsent] = useState<string[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingTeams, setIsLoadingTeams] = useState(true);
@@ -63,6 +66,10 @@ export const CreateSessionModal = ({
       setIsLoadingTeams(false);
     }
   };
+
+  const rosters = teams.filter(t => t.id === teamAId || t.id === teamBId);
+  const roster = rosters.flatMap(t => t.players);
+  const absentPlayerIds = absent.filter(id => roster.some(p => p.id === id));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +127,7 @@ export const CreateSessionModal = ({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
+          absentPlayerIds,
           youtubeUrl,
           leagueId: activeLeague.id,
           teamAId: teamAId || null,
@@ -138,7 +146,7 @@ export const CreateSessionModal = ({
       }
 
       const data = await response.json();
-      toast.success('Session created successfully!');
+      toast.success('Game added');
       resetForm();
       onSuccess(data.id);
       onClose();
@@ -152,6 +160,7 @@ export const CreateSessionModal = ({
   };
 
   const resetForm = () => {
+    setAbsent([]);
     setYoutubeUrl('');
     setWeek('');
     setTeamAId('');
@@ -194,10 +203,10 @@ export const CreateSessionModal = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">
-          Create New Film Session
+          Add game
         </h2>
 
         <form onSubmit={handleSubmit}>
@@ -409,6 +418,7 @@ export const CreateSessionModal = ({
             </div>
           </div>
 
+          <AttendancePicker teams={rosters} absent={absentPlayerIds} onChange={setAbsent} />
           {error && (
             <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm">
               {error}
@@ -426,9 +436,9 @@ export const CreateSessionModal = ({
             <button
               type="submit"
               disabled={isLoading}
-              className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-2 text-sm font-medium text-white bg-accent-primary rounded-md hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isLoading ? 'Creating...' : 'Create Session'}
+              {isLoading ? 'Creating...' : 'Add game'}
             </button>
           </div>
         </form>

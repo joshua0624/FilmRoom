@@ -1,5 +1,7 @@
 'use client';
 
+import { SeasonPicker } from '@/components/common/SeasonPicker';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -12,6 +14,7 @@ import { useLeague } from '@/contexts/LeagueContext';
 interface FilmSession {
   id: string;
   youtubeUrl: string;
+  points: import('@/lib/points').Mark[];
   teamAId: string | null;
   teamBId: string | null;
   teamACustomName: string | null;
@@ -46,34 +49,47 @@ interface FilmSession {
 export const SessionsList = () => {
   const router = useRouter();
   const { data: session } = useSession();
-  const { leagues } = useLeague();
+  const { leagues, activeLeague } = useLeague();
+  const [season, setSeason] = useState('');
+  useEffect(() => setSeason(''), [activeLeague?.id]);
   const [sessions, setSessions] = useState<FilmSession[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchSessions = async () => {
+  const fetchSessions = async (signal?: AbortSignal) => {
+    if (!activeLeague) {
+      setSessions([]);
+      setIsLoading(false);
+      return;
+    }
+    setError(null);
     try {
       setIsLoading(true);
-      const response = await fetch('/api/sessions');
+      setSessions([]);
+      const response = await fetch(
+        `/api/sessions?detail=score&leagueId=${activeLeague.id}&season=${season}`,
+        { signal },
+      );
       if (!response.ok) {
         throw new Error('Failed to fetch sessions');
       }
       const data = await response.json();
-      setSessions(data);
+      if (!signal?.aborted) setSessions(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      if (!signal?.aborted) setError(err instanceof Error ? err.message : 'An error occurred');
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchSessions();
-  }, []);
+    const controller = new AbortController();
+    fetchSessions(controller.signal);
+    return () => controller.abort();
+  }, [activeLeague?.id, season]);
 
   const handleCreateSuccess = (sessionId: string) => {
-    fetchSessions();
     router.push(`/sessions/${sessionId}`);
   };
 
@@ -82,23 +98,17 @@ export const SessionsList = () => {
   };
 
   const handleWeekUpdate = (sessionId: string, week: number | null) => {
-    setSessions((prevSessions) =>
-      prevSessions.map((s) =>
-        s.id === sessionId ? { ...s, week } : s
-      )
-    );
+    setSessions((prevSessions) => prevSessions.map((s) => (s.id === sessionId ? { ...s, week } : s)));
   };
 
   const handleToggleStats = (sessionId: string, countTowardsStats: boolean) => {
     setSessions((prevSessions) =>
-      prevSessions.map((s) =>
-        s.id === sessionId ? { ...s, countTowardsStats } : s
-      )
+      prevSessions.map((s) => (s.id === sessionId ? { ...s, countTowardsStats } : s)),
     );
   };
 
   const isLeagueAdminForSession = (sessionItem: FilmSession): boolean => {
-    const league = leagues.find(l => l.id === sessionItem.leagueId);
+    const league = leagues.find((l) => l.id === sessionItem.leagueId);
     return league?.creatorId === session?.user?.id;
   };
 
@@ -112,14 +122,14 @@ export const SessionsList = () => {
 
   return (
     <div>
+      <SeasonPicker leagueId={activeLeague?.id} value={season} onChange={setSeason} />
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-semibold text-text-primary">Film Sessions</h2>
-        <Button
-          variant="primary"
-          onClick={() => setIsModalOpen(true)}
-        >
-          Create Session
-        </Button>
+        <h2 className="text-3xl font-semibold text-text-primary">Film library</h2>
+        {!season && (
+          <Button variant="primary" onClick={() => setIsModalOpen(true)}>
+            Add game
+          </Button>
+        )}
       </div>
 
       {error && (
@@ -130,33 +140,41 @@ export const SessionsList = () => {
 
       {sessions.length === 0 ? (
         <div className="rounded-lg border-2 border-dashed border-border p-12 text-center">
-          <h3 className="text-lg font-medium text-text-primary mb-2">
-            No sessions yet
-          </h3>
+          <h3 className="text-lg font-medium text-text-primary mb-2">No games yet</h3>
           <p className="text-text-secondary mb-4">
-            Get started by creating your first film session.
+            {season ? 'Choose another season to browse film.' : 'Add a YouTube link to start tracking.'}
           </p>
-          <Button
-            variant="primary"
-            onClick={() => setIsModalOpen(true)}
-          >
-            Create Session
-          </Button>
+          {!season && (
+            <Button variant="primary" onClick={() => setIsModalOpen(true)}>
+              Add game
+            </Button>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {sessions.map((sessionItem) => (
-            <SessionCard
-              key={sessionItem.id}
-              session={sessionItem}
-              userId={session?.user?.id}
-              isLeagueAdmin={isLeagueAdminForSession(sessionItem)}
-              onDelete={handleDelete}
-              onWeekUpdate={handleWeekUpdate}
-              onToggleStats={handleToggleStats}
-            />
-          ))}
-        </div>
+        <>
+          {[...new Set(sessions.map((g) => g.week))]
+            .sort((a, b) => (b ?? 0) - (a ?? 0))
+            .map((week) => (
+              <section className="section" key={week ?? 'other'}>
+                <h2 className="mb-4">{week ? 'Week ' + week : 'Unscheduled'}</h2>
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {sessions
+                    .filter((g) => g.week === week)
+                    .map((sessionItem) => (
+                      <SessionCard
+                        key={sessionItem.id}
+                        session={sessionItem}
+                        userId={session?.user?.id}
+                        isLeagueAdmin={isLeagueAdminForSession(sessionItem)}
+                        onDelete={handleDelete}
+                        onWeekUpdate={handleWeekUpdate}
+                        onToggleStats={handleToggleStats}
+                      />
+                    ))}
+                </div>
+              </section>
+            ))}
+        </>
       )}
 
       <CreateSessionModal
@@ -167,5 +185,3 @@ export const SessionsList = () => {
     </div>
   );
 };
-
-

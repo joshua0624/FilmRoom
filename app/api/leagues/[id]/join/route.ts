@@ -1,3 +1,4 @@
+import { currentSeason } from '@/lib/seasons';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
@@ -117,6 +118,7 @@ export async function POST(
 
       const newTeam = await prisma.team.create({
         data: {
+        seasonId: (await currentSeason(leagueId)).id,
           name: teamName.trim(),
           color: finalTeamColor,
           creatorId: session.user.id,

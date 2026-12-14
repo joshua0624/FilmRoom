@@ -5,7 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 
 const addPlayerSchema = z.object({
-  name: z.string().min(1).max(100),
+  name: z.string().trim().min(1).max(100),
+  athleteId: z.string().nullable().optional(),
 });
 
 export async function POST(
@@ -41,11 +42,32 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { name } = addPlayerSchema.parse(body);
+    const { name, athleteId } = addPlayerSchema.parse(body);
+    // Suggest exact full-name matches only within this league. Never merge automatically.
+    const candidates = await prisma.athlete.findMany({
+      where: { name: { equals: name, mode: 'insensitive' },
+        rosters: { some: { team: { leagueId: team.leagueId } } } },
+      select: { id: true, rosters: {
+        where: { team: { leagueId: team.leagueId } },
+        select: { team: { select: { name: true, season: { select: { name: true } } } } },
+      } },
+    });
+    if (athleteId === undefined && candidates.length) {
+      return NextResponse.json({ matches: candidates.map(c => ({
+        id: c.id, teams: c.rosters.map(r => r.team.name + ' · ' + r.team.season.name).join(', '),
+      })) }, { status: 409 });
+    }
+    if (athleteId && !candidates.some(c => c.id === athleteId)) {
+      return NextResponse.json({ error: 'Choose a matching player from this league' }, { status: 400 });
+    }
+    if (athleteId && await prisma.player.findFirst({ where: { athleteId, team: { seasonId: team.seasonId } } })) {
+      return NextResponse.json({ error: 'Player already on a roster this season' }, { status: 409 });
+    }
 
     const player = await prisma.player.create({
       data: {
-        teamId: id,
+        team: { connect: { id } },
+        athlete: athleteId ? { connect: { id: athleteId } } : { create: { name } },
         name,
       },
     });

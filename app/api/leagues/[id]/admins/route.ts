@@ -109,10 +109,10 @@ export async function POST(
     // Verify the user exists
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, username: true },
+      select: { id: true, username: true, rosterId: true },
     });
 
-    if (!user) {
+    if (!user || user.rosterId) {
       return NextResponse.json(
         { error: 'User not found' },
         { status: 404 }

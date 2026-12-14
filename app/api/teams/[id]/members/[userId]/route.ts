@@ -43,6 +43,9 @@ export async function PATCH(
     const body = await request.json();
     const data = updateMemberSchema.parse(body);
 
+    if (data.isAdmin && (await prisma.user.findUnique({ where: { id: userId } }))?.rosterId) {
+      return NextResponse.json({ error: 'Choose a password-protected admin account' }, { status: 400 });
+    }
     const member = await prisma.teamMember.update({
       where: {
         teamId_userId: {

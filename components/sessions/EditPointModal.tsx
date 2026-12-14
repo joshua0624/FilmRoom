@@ -7,16 +7,20 @@ interface Team {
   name: string;
   color: string;
   players?: Array<{
+    athleteId?: string;
     id: string;
     name: string;
   }>;
 }
 
 interface Point {
+  version: number;
   id: string;
   timestamp: number;
   teamId: string | null;
   teamIdentifier: string;
+  scorerId?: string | null;
+  assisterId?: string | null;
   scorerName: string | null;
   assisterName: string | null;
   notes: string | null;
@@ -50,9 +54,9 @@ export const EditPointModal = ({
   const [teamIdentifier, setTeamIdentifier] = useState<'A' | 'B'>(
     point.teamIdentifier as 'A' | 'B'
   );
-  const [teamId, setTeamId] = useState<string>(point.teamId || '');
-  const [scorerName, setScorerName] = useState(point.scorerName || '');
-  const [assisterName, setAssisterName] = useState(point.assisterName || '');
+  const [time, setTime] = useState(String(point.timestamp));
+  const [scorerId, setScorerId] = useState(point.scorerId || (point.scorerName ? 'legacy' : ''));
+  const [assisterId, setAssisterId] = useState(point.assisterId || (point.assisterName ? 'legacy' : ''));
   const [notes, setNotes] = useState(point.notes || '');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,9 +64,8 @@ export const EditPointModal = ({
   useEffect(() => {
     if (isOpen) {
       setTeamIdentifier(point.teamIdentifier as 'A' | 'B');
-      setTeamId(point.teamId || '');
-      setScorerName(point.scorerName || '');
-      setAssisterName(point.assisterName || '');
+      setScorerId(point.scorerId || (point.scorerName ? 'legacy' : ''));
+      setAssisterId(point.assisterId || (point.assisterName ? 'legacy' : ''));
       setNotes(point.notes || '');
     }
   }, [isOpen, point]);
@@ -85,13 +88,14 @@ export const EditPointModal = ({
         {
           method: 'PATCH',
           headers: {
+            'If-Match': String(point.version),
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            teamId: teamId || null,
+            timestamp: Number(time),
             teamIdentifier,
-            scorerName: scorerName || null,
-            assisterName: assisterName || null,
+            scorerId: scorerId === 'legacy' ? undefined : scorerId || null,
+            assisterId: assisterId === 'legacy' ? undefined : assisterId || null,
             notes: notes || null,
           }),
         }
@@ -121,14 +125,18 @@ export const EditPointModal = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+      <div className="bg-white rounded-lg max-h-[90vh] overflow-auto shadow-xl w-full max-w-md p-6">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">Edit Point</h2>
         <p className="text-sm text-gray-600 mb-4">
           Time: {formatTime(point.timestamp)}
         </p>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="text-gray-900">
+          <label className="block mb-4">Video time in seconds
+            <input type="number" required min="0" step="0.01" value={time} onChange={e => setTime(e.target.value)}
+              className="block w-full border rounded p-2" />
+          </label>
           <div className="mb-4">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Team
@@ -141,7 +149,8 @@ export const EditPointModal = ({
                   checked={teamIdentifier === 'A'}
                   onChange={(e) => {
                     setTeamIdentifier('A');
-                    setTeamId(teamA?.id || '');
+                    setScorerId('');
+                    setAssisterId('');
                   }}
                   className="mr-2"
                 />
@@ -158,7 +167,8 @@ export const EditPointModal = ({
                   checked={teamIdentifier === 'B'}
                   onChange={(e) => {
                     setTeamIdentifier('B');
-                    setTeamId(teamB?.id || '');
+                    setScorerId('');
+                    setAssisterId('');
                   }}
                   className="mr-2"
                 />
@@ -182,13 +192,16 @@ export const EditPointModal = ({
                 </label>
                 <select
                   id="scorerName"
-                  value={scorerName}
-                  onChange={(e) => setScorerName(e.target.value)}
+                  value={scorerId}
+                  onChange={(e) => setScorerId(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                 >
                   <option value="">Select scorer</option>
+                  {scorerId && !selectedTeam.players.some(p => p.athleteId === scorerId) && (
+                    <option value={scorerId}>{point.scorerName} (historical)</option>
+                  )}
                   {selectedTeam.players.map((player) => (
-                    <option key={player.id} value={player.name}>
+                    <option key={player.id} value={player.athleteId}>
                       {player.name}
                     </option>
                   ))}
@@ -204,13 +217,16 @@ export const EditPointModal = ({
                 </label>
                 <select
                   id="assisterName"
-                  value={assisterName}
-                  onChange={(e) => setAssisterName(e.target.value)}
+                  value={assisterId}
+                  onChange={(e) => setAssisterId(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                 >
                   <option value="">Select assister</option>
+                  {assisterId && !selectedTeam.players.some(p => p.athleteId === assisterId) && (
+                    <option value={assisterId}>{point.assisterName} (historical)</option>
+                  )}
                   {selectedTeam.players.map((player) => (
-                    <option key={player.id} value={player.name}>
+                    <option key={player.id} value={player.athleteId}>
                       {player.name}
                     </option>
                   ))}

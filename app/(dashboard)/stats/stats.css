@@ -1,0 +1,338 @@
+.stats-page {
+  padding-top: 32px;
+}
+.stats-page .film-select {
+  background: transparent;
+  max-width: 138px;
+  min-height: 40px;
+  color: #70e7cf;
+  font-size: 14px;
+  font-weight: 600;
+}
+.stats-page option {
+  background: #12262b;
+  color: #ecedef;
+}
+.stats-tabs,
+.rates-switch,
+.stat-weeks,
+.week-picks,
+.stat-search,
+.rank-name,
+.rank-table th button {
+  display: flex;
+  align-items: center;
+}
+.stats-tabs {
+  gap: 24px;
+}
+.stats-tabs button {
+  padding: 13px 0;
+  color: #97b4b9;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+}
+.stats-tabs button[aria-pressed='true'] {
+  color: #70e7cf;
+  border-color: currentColor;
+}
+.stat-controls {
+  border-block: 1px solid #284046;
+  padding: 18px 0 14px;
+}
+.stat-fields {
+  display: grid;
+  grid-template-columns: minmax(175px, 1.6fr) 1fr 1fr minmax(95px, 0.5fr);
+  gap: 14px;
+}
+.stat-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: 13px;
+  color: #97b4b9;
+}
+.stat-fields :is(select, input[type='number']),
+.stat-search {
+  border-radius: 4px;
+  border: 1px solid #284046;
+  background: #102329;
+  width: 100%;
+  height: 43px;
+  padding: 0 12px;
+  color: #ecedef;
+  font-size: 15px;
+}
+.stat-search {
+  gap: 10px;
+  color: #97b4b9;
+}
+.stat-search input {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  color: #ecedef;
+  outline: none;
+}
+.stat-search:focus-within {
+  border-color: #70e7cf;
+}
+.stat-weeks {
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.week-picks {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.week-picks span {
+  margin-right: 8px;
+}
+.week-picks button,
+.rates-switch button {
+  border-radius: 4px;
+  color: #97b4b9;
+  min-width: 34px;
+  min-height: 34px;
+  font-size: 14px;
+  padding: 4px 9px;
+}
+.week-picks button:hover,
+.rates-switch button:hover,
+.week-picks [aria-pressed='true'],
+.rates-switch [aria-pressed='true'] {
+  background: #163733;
+  color: #70e7cf;
+}
+.rates-switch {
+  display: none;
+}
+.rank-scroll {
+  overflow: auto;
+  max-height: 74dvh;
+  scrollbar-color: #36545b #0a171b;
+}
+.rank-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.rank-table :is(th, td) {
+  border-bottom: 1px solid #243c42;
+  text-align: right;
+  padding: 0 14px;
+}
+.rank-table th {
+  background: #102329;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.rank-table th button {
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+  height: 44px;
+  white-space: nowrap;
+  font:
+    500 12px Plex,
+    monospace;
+}
+.rank-table th svg {
+  opacity: 0.55;
+}
+.rank-table th:not([aria-sort='none']) svg {
+  opacity: 1;
+}
+.rank-table th:not([aria-sort='none']),
+.rank-table th button:hover,
+.rank-table [data-active='true'],
+.rank-name button,
+.rank-name a:hover {
+  color: #70e7cf;
+}
+.rank-table [data-active='true'] {
+  background: #70e7cf08;
+}
+.rank-table td {
+  font:
+    500 14px Plex,
+    monospace;
+}
+.rank-table :is(th, td):first-child {
+  text-align: left;
+  width: 34%;
+}
+.rank-table th:first-child button {
+  justify-content: flex-start;
+  padding-left: 55px;
+}
+.rank-table tbody tr:hover {
+  background: #12262b;
+}
+.rank-name {
+  gap: 12px;
+  font:
+    500 15px Space,
+    sans-serif;
+  min-height: 52px;
+}
+.rank-name > span {
+  width: 23px;
+}
+.rank-name i {
+  box-shadow: 0 0 0 1px #ffffff32;
+}
+.rank-name button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.rank-name button:hover {
+  color: white;
+}
+@media (max-width: 900px) {
+  .rates-switch {
+    display: flex;
+  }
+  .rates .rank-table :is(td, th):nth-child(n + 3):nth-child(-n + 5),
+  .totals .rank-table :is(td, th):nth-child(n + 6) {
+    display: none;
+  }
+  .stat-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .stat-fields :is(select, input) {
+    font-size: 16px;
+  }
+  .stat-fields label {
+    gap: 3px;
+  }
+  .stat-fields label:first-child:nth-last-child(3) {
+    grid-column: 1/-1;
+  }
+  .stats-page {
+    padding-top: 16px;
+  }
+  .stats-page .film-select {
+    max-width: 102px;
+  }
+  .week-picks {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .rank-table :is(th, td) {
+    padding: 0 5px;
+  }
+  .rank-table :is(th, td):first-child {
+    width: auto;
+    min-width: 145px;
+  }
+  .rank-table th:first-child button {
+    padding-left: 6px;
+  }
+  .rank-name {
+    gap: 6px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .rank-name > span {
+    width: 16px;
+  }
+  .rank-name button {
+    width: 32px;
+  }
+  .rank-name b {
+    overflow-wrap: anywhere;
+  }
+  .rank-table th button {
+    font-size: 11px;
+    gap: 2px;
+  }
+  .rank-table th[aria-sort='none'] svg {
+    display: none;
+  }
+  .rank-table td {
+    font-size: 13px;
+  }
+  .rank-table td:first-child {
+    position: sticky;
+    left: 0;
+    background: #0a171b;
+    z-index: 1;
+  }
+  .rank-table th:first-child {
+    left: 0;
+    z-index: 3;
+  }
+  .rank-scroll {
+    max-height: calc(100dvh - 148px);
+  }
+  .single .rank-name {
+    padding: 8px 0;
+  }
+  .stats-tabs {
+    gap: 14px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 500px) {
+  .stats-page > .between:first-child {
+    display: block;
+    margin-bottom: 0;
+  }
+  .stats-page h1 {
+    margin-bottom: 12px;
+  }
+  .rank-name .dot {
+    display: none;
+  }
+  .rank-table :is(th, td) {
+    padding: 0 5px;
+  }
+  .rank-table :is(th, td):first-child {
+    min-width: 124px;
+  }
+  .rank-table .stamp {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  .stats-page {
+    padding-inline: 12px;
+  }
+  .rank-table :is(th, td):not(:first-child) {
+    min-width: 36px;
+  }
+  .rates .rank-table :is(th, td):nth-child(n + 6) {
+    min-width: 50px;
+  }
+  .sort-hint {
+    display: none;
+  }
+  .stat-weeks {
+    gap: 8px;
+  }
+  .week-picks {
+    flex-wrap: wrap;
+  }
+  .week-picks button {
+    min-height: 36px;
+  }
+  .rank-name {
+    gap: 3px;
+  }
+  .rank-name > span {
+    flex-shrink: 0;
+  }
+  .rank-name button {
+    flex-shrink: 0;
+  }
+}

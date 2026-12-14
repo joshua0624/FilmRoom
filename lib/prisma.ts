@@ -10,7 +10,8 @@ export const prisma =
     log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
   });
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+// Share the pool across the separately bundled page and API modules.
+globalForPrisma.prisma = prisma;
 
 
 

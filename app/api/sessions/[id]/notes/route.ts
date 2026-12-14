@@ -35,7 +35,6 @@ export async function GET(
 
     // Check league membership
     const hasAccess =
-      filmSession.creatorId === session.user.id ||
       await isLeagueMember(session.user.id, filmSession.leagueId);
 
     if (!hasAccess) {
@@ -158,7 +157,6 @@ export async function POST(
 
     // Check league membership
     const hasAccess =
-      filmSession.creatorId === session.user.id ||
       await isLeagueMember(session.user.id, filmSession.leagueId);
 
     if (!hasAccess) {
@@ -185,7 +183,7 @@ export async function POST(
     });
 
     // Emit socket event for real-time sync
-    emitToSession(id, 'note-created', note);
+    emitToSession(id, 'notes-changed', null);
 
     return NextResponse.json(note, { status: 201 });
   } catch (error) {

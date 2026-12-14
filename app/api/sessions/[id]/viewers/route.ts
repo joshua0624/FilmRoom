@@ -1,200 +1,45 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getSession } from '@/lib/session';
+import { NextResponse } from 'next/server';
+import { gameAccess } from '@/lib/history';
 import { prisma } from '@/lib/prisma';
-import { emitToSession } from '@/lib/socket';
+import { getSocketInstance } from '@/lib/socket';
+import { isTracking } from '@/lib/points';
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const session = await getSession();
+type Context = { params: Promise<{ id: string }> };
+const denied = () => NextResponse.json({ error: 'Access denied' }, { status: 403 });
 
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const filmSession = await prisma.filmSession.findUnique({
-      where: { id },
-    });
-
-    if (!filmSession) {
-      return NextResponse.json(
-        { error: 'Session not found' },
-        { status: 404 }
-      );
-    }
-
-    // Clean up inactive viewers (inactive for more than 5 minutes)
-    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-    await prisma.activeViewer.deleteMany({
-      where: {
-        sessionId: id,
-        lastActive: {
-          lt: fiveMinutesAgo,
-        },
-      },
-    });
-
-    // Get all active viewers
-    const activeViewers = await prisma.activeViewer.findMany({
-      where: {
-        sessionId: id,
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            username: true,
-          },
-        },
-      },
-      orderBy: {
-        joinedAt: 'asc',
-      },
-    });
-
-    return NextResponse.json(activeViewers);
-  } catch (error) {
-    console.error('Error fetching active viewers:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch active viewers' },
-      { status: 500 }
-    );
-  }
+export async function GET(_: Request, { params }: Context) {
+  const { id } = await params;
+  if (!await gameAccess(id)) return denied();
+  const viewers = await prisma.activeViewer.findMany({
+    where: { sessionId: id, lastActive: { gt: new Date(Date.now() - 60000) } },
+    include: { user: { select: { username: true } } },
+    orderBy: { joinedAt: 'asc' },
+  });
+  const sockets = getSocketInstance()?.sockets.sockets;
+  return NextResponse.json(viewers.filter(v => v.socketId && (!sockets || sockets.has(v.socketId)))
+    .map(v => ({ userId: v.userId, name: v.user.username, tracking: isTracking(v.lastScoredAt) })));
 }
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const session = await getSession();
-
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const filmSession = await prisma.filmSession.findUnique({
-      where: { id },
-    });
-
-    if (!filmSession) {
-      return NextResponse.json(
-        { error: 'Session not found' },
-        { status: 404 }
-      );
-    }
-
-    // Check if user has access
-    const hasAccess =
-      filmSession.creatorId === session.user.id ||
-      (filmSession.teamAId &&
-        (await prisma.teamMember.findUnique({
-          where: {
-            teamId_userId: {
-              teamId: filmSession.teamAId,
-              userId: session.user.id,
-            },
-          },
-        }))) ||
-      (filmSession.teamBId &&
-        (await prisma.teamMember.findUnique({
-          where: {
-            teamId_userId: {
-              teamId: filmSession.teamBId,
-              userId: session.user.id,
-            },
-          },
-        })));
-
-    if (!hasAccess) {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-    }
-
-    // Upsert active viewer - all users can mark points
-    const activeViewer = await prisma.activeViewer.upsert({
-      where: {
-        sessionId_userId: {
-          sessionId: id,
-          userId: session.user.id,
-        },
-      },
-      update: {
-        lastActive: new Date(),
-        canMarkPoints: true, // All users can mark points
-      },
-      create: {
-        sessionId: id,
-        userId: session.user.id,
-        lastActive: new Date(),
-        canMarkPoints: true, // All users can mark points
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            username: true,
-          },
-        },
-      },
-    });
-
-    // Notify other viewers
-    emitToSession(id, 'viewer-joined', {
-      viewer: {
-        userId: activeViewer.userId,
-        username: activeViewer.user.username,
-        canMarkPoints: activeViewer.canMarkPoints,
-        joinedAt: activeViewer.joinedAt,
-      },
-    });
-
-    return NextResponse.json(activeViewer);
-  } catch (error) {
-    console.error('Error joining session as viewer:', error);
-    return NextResponse.json(
-      { error: 'Failed to join session' },
-      { status: 500 }
-    );
-  }
+export async function POST(request: Request, { params }: Context) {
+  const { id } = await params;
+  const access = await gameAccess(id);
+  if (!access) return denied();
+  const { socketId } = await request.json();
+  if (typeof socketId !== 'string' || !socketId || socketId.length > 100) return denied();
+  const key = { sessionId: id, userId: access.userId };
+  await prisma.activeViewer.upsert({
+    where: { sessionId_userId: key },
+    update: { socketId, lastActive: new Date() },
+    create: { ...key, socketId },
+  });
+  return new NextResponse(null, { status: 204 });
 }
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const session = await getSession();
-
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    // Remove active viewer
-    await prisma.activeViewer.deleteMany({
-      where: {
-        sessionId: id,
-        userId: session.user.id,
-      },
-    });
-
-    // Notify other viewers
-    emitToSession(id, 'viewer-left', {
-      userId: session.user.id,
-    });
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error('Error leaving session:', error);
-    return NextResponse.json(
-      { error: 'Failed to leave session' },
-      { status: 500 }
-    );
-  }
+export async function DELETE(request: Request, { params }: Context) {
+  const { id } = await params;
+  const access = await gameAccess(id);
+  if (!access) return denied();
+  const socketId = new URL(request.url).searchParams.get('socketId');
+  if (socketId) await prisma.activeViewer.deleteMany({ where: { sessionId: id, userId: access.userId, socketId } });
+  return new NextResponse(null, { status: 204 });
 }
-
-

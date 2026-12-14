@@ -1,3 +1,4 @@
+import { roomTicket } from '@/lib/room';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
@@ -52,6 +53,7 @@ export async function GET(
           },
         },
         points: {
+          where: { deletedAt: null },
           include: {
             markedBy: {
               select: {
@@ -90,7 +92,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(filmSession);
+    return NextResponse.json({ ...filmSession, ticket: roomTicket(filmSession.id, false) });
   } catch (error) {
     console.error('Error fetching shared session:', error);
     return NextResponse.json(

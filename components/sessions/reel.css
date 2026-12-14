@@ -1,0 +1,267 @@
+.reel {
+  margin: auto;
+  width: min(1180px, 96vw);
+  max-width: 100vw;
+  max-height: 96dvh;
+  overflow: auto;
+  background: #0a171b;
+  color: #ecedef;
+  border: 1px solid #284046;
+  border-radius: 6px;
+  overscroll-behavior: contain;
+}
+.reel::backdrop {
+  background: #020b0de8;
+}
+.reel header {
+  padding: 12px 18px;
+  border-bottom: 1px solid #284046;
+}
+.reel select {
+  min-height: 40px;
+  background: #12262b;
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid #284046;
+  max-width: 100%;
+}
+.reel header select {
+  margin-left: auto;
+  min-width: 0;
+  max-width: 58%;
+  font-size: 14px;
+}
+.reel-close {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+.reel-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+}
+.reel-screen {
+  width: 100%;
+  background: #000;
+}
+.reel-screen > div {
+  aspect-ratio: 16/9;
+  width: 100%;
+  max-height: calc(96dvh - 292px);
+  min-height: 200px;
+}
+.clip-info {
+  padding: 12px 18px;
+}
+.reel-deck {
+  padding: 0 18px 4px;
+  touch-action: pan-y;
+}
+.reel-transport {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.reel-transport button {
+  background: #183139;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  height: 46px;
+  border-radius: 4px;
+}
+.reel-transport button:last-child {
+  background: #70e7cf;
+  color: #0a171b;
+}
+.reel-transport button:enabled:hover {
+  filter: brightness(1.15);
+}
+.reel aside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid #284046;
+}
+.reel-kinds {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  gap: 4px;
+  border-bottom: 1px solid #284046;
+}
+.reel-kinds button {
+  padding: 9px 10px;
+  font-size: 14px;
+  color: #97b4b9;
+  border-radius: 4px;
+}
+.reel-kinds [aria-pressed='true'] {
+  background: #163733;
+  color: #70e7cf;
+}
+.reel-list {
+  flex: 1;
+  height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #36545b #0a171b;
+}
+.reel-list button {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+  border-bottom: 1px solid #284046;
+  min-height: 52px;
+  padding: 10px 14px;
+}
+.reel-list button[aria-current] {
+  background: #123633;
+  box-shadow: inset 3px 0 #70e7cf;
+  color: #70e7cf;
+}
+.reel-list button:hover {
+  background: #183139;
+}
+.reel-list small {
+  display: block;
+  color: #97b4b9;
+}
+@media (max-width: 840px) and (orientation: portrait), (max-width: 620px) {
+  .reel {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: none;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .reel header {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px 12px;
+  }
+  .reel header select {
+    order: 3;
+    width: 100%;
+    max-width: 100%;
+  }
+  .reel header .eyebrow {
+    display: none;
+  }
+  .reel-grid {
+    display: flex;
+    flex-direction: column;
+    height: calc(100% - 102px);
+  }
+  .reel-screen > div {
+    max-height: 36dvh;
+  }
+  .clip-info,
+  .reel-deck {
+    padding: 8px 12px;
+  }
+  .reel-deck {
+    padding-block: 0;
+  }
+  .reel aside {
+    flex-grow: 1;
+    min-height: 170px;
+    border-left: none;
+    border-top: 1px solid #284046;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 621px) {
+  .reel {
+    width: 100vw;
+    max-height: 100dvh;
+    border: 0;
+  }
+  .reel header {
+    padding: 4px 12px;
+  }
+  .reel header .eyebrow {
+    display: none;
+  }
+  .reel header h2 {
+    font-size: 16px;
+  }
+  .reel-grid {
+    grid-template-columns: minmax(0, 1fr) 250px;
+  }
+  .reel-screen > div {
+    height: calc(100dvh - 156px);
+    max-height: none;
+  }
+  .clip-info {
+    display: none;
+  }
+  .reel-deck {
+    padding: 4px 8px;
+  }
+  .reel-deck > div:last-child {
+    padding: 4px 0;
+  }
+  .reel-kinds {
+    padding: 3px;
+  }
+}
+.reel-filters {
+  padding: 8px 12px;
+  border-bottom: 1px solid #284046;
+}
+.reel-filters > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.reel-filters > div:not(:empty):first-child {
+  margin-bottom: 6px;
+}
+.reel-filters label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+  color: #97b4b9;
+  font-size: 13px;
+}
+.reel-filters select {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  font-size: 13px;
+  color: #ecedef;
+  padding: 4px;
+  min-height: 36px;
+}
+.reel-filters button {
+  padding: 6px 0 6px 3px;
+  font-size: 13px;
+}
+.reel-list button span:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 840px) and (orientation: portrait), (max-width: 620px) {
+  .reel aside {
+    min-height: 264px;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .reel-filters {
+    padding: 5px 6px;
+  }
+  .reel-filters select {
+    min-height: 33px;
+  }
+}

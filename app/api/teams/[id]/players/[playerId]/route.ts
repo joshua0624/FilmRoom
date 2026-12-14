@@ -50,6 +50,7 @@ export async function PATCH(
       },
       data: {
         name,
+        athlete: { update: { name } },
       },
     });
 
@@ -102,11 +103,10 @@ export async function DELETE(
       return NextResponse.json({ error: 'Team not found or unauthorized' }, { status: 404 });
     }
 
-    await prisma.player.delete({
-      where: {
-        id: playerId,
-        teamId: id,
-      },
+    await prisma.$transaction(async tx => {
+      const login = await tx.user.findUnique({ where: { rosterId: playerId } });
+      if (login) await tx.teamMember.deleteMany({ where: { teamId: id, userId: login.id } });
+      await tx.player.delete({ where: { id: playerId, teamId: id } });
     });
 
     return NextResponse.json({ message: 'Player deleted successfully' });

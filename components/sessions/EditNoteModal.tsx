@@ -143,7 +143,7 @@ export const EditNoteModal = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">Edit Note</h2>
         <p className="text-sm text-gray-600 mb-4">

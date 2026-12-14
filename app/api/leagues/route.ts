@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
       where: {
         OR: [
           { creatorId: session.user.id },
+          { admins: { some: { userId: session.user.id, isAdmin: true } } },
           {
             teams: {
               some: {
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(leagues);
+    return NextResponse.json(leagues.map(({ passwordHash, ...league }) => league));
   } catch (error) {
     console.error('Error fetching leagues:', error);
     return NextResponse.json(
@@ -101,6 +102,7 @@ export async function POST(request: NextRequest) {
     const league = await prisma.league.create({
       data: {
         name: name.trim(),
+        seasons: { create: { name: String(new Date().getFullYear()) } },
         creatorId: session.user.id,
         isPublic: isPublic !== false, // Default to true if not specified
         passwordHash,

@@ -1,158 +1,74 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Users } from 'lucide-react';
-import { io, Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 
-interface ActiveViewer {
-  sessionId: string;
-  userId: string;
-  user: {
-    id: string;
-    username: string;
-  };
-  canMarkPoints: boolean;
-  joinedAt: string;
-  lastActive: string;
-}
+type Viewer = { userId: string; name: string; tracking: boolean };
 
-interface ActiveViewersProps {
-  sessionId: string;
-  currentUserId: string;
-}
-
-export const ActiveViewers = ({
+export function ActiveViewers({
   sessionId,
   currentUserId,
-}: ActiveViewersProps) => {
-  const [viewers, setViewers] = useState<ActiveViewer[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [socket, setSocket] = useState<Socket | null>(null);
-
-  const fetchViewers = async () => {
-    try {
-      const response = await fetch(`/api/sessions/${sessionId}/viewers`);
-      if (response.ok) {
-        const data = await response.json();
-        setViewers(data);
-      }
-    } catch (error) {
-      console.error('Error fetching viewers:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
+  socket,
+}: {
+  sessionId: string;
+  currentUserId: string;
+  socket: Socket | null;
+}) {
+  const [viewers, setViewers] = useState<Viewer[]>([]);
   useEffect(() => {
-    fetchViewers();
-    const interval = setInterval(fetchViewers, 5000); // Refresh every 5 seconds
-
-    // Initialize socket connection for real-time updates
-    const newSocket = io({
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      reconnectionAttempts: Infinity,
-    });
-    setSocket(newSocket);
-
-    newSocket.on('connect', () => {
-      if (sessionId) {
-        newSocket.emit('join-session', sessionId);
+    const polling = process.env.NEXT_PUBLIC_FILM_POLL === '1';
+    if (!socket && !polling) return;
+    const viewerId = polling ? crypto.randomUUID() : undefined;
+    const url = `/api/sessions/${sessionId}/viewers`;
+    let id: string | undefined;
+    const refresh = async () => {
+      if (document.hidden || (!polling && !socket?.connected)) return;
+      try {
+        const response = await fetch(url);
+        if (response.ok) setViewers(await response.json());
+      } catch {
+        setViewers([]);
       }
-      // Refresh viewers on reconnect
-      fetchViewers();
-    });
-
-    newSocket.on('disconnect', () => {
-      // Viewers will be cleaned up by the API when they're inactive
-      // We'll refresh on reconnect
-    });
-
-    newSocket.on('viewer-joined', () => {
-      fetchViewers();
-    });
-
-    newSocket.on('viewer-left', () => {
-      fetchViewers();
-    });
-
-    newSocket.on('point-permission-changed', () => {
-      fetchViewers();
-    });
-
-    return () => {
-      clearInterval(interval);
-      newSocket.disconnect();
     };
-  }, [sessionId]);
-
-  if (isLoading) {
-    return (
-      <div className="bg-bg-secondary border border-border rounded-lg p-4">
-        <div className="flex items-center gap-2 mb-3">
-          <Users className="w-5 h-5 text-text-tertiary" />
-          <h3 className="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Active Viewers</h3>
-        </div>
-        <div className="text-sm text-text-secondary">Loading...</div>
-      </div>
-    );
-  }
-
-  const activeViewers = viewers.filter((viewer) => viewer.user.id !== currentUserId);
-  const currentUser = viewers.find((viewer) => viewer.user.id === currentUserId);
-
+    const join = async () => {
+      id = viewerId ?? socket?.id;
+      if (!id || document.hidden) return;
+      await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ socketId: id }),
+      }).catch(() => {});
+      await refresh();
+    };
+    const leave = () => {
+      if (id)
+        void fetch(url + '?socketId=' + encodeURIComponent(id), {
+          method: 'DELETE',
+          keepalive: true,
+        }).catch(() => {});
+      setViewers([]);
+    };
+    const events = ['point-created', 'point-updated', 'point-deleted'];
+    events.forEach((e) => socket?.on(e, refresh));
+    socket?.on('connect', join);
+    socket?.on('disconnect', leave);
+    void join();
+    const timer = setInterval(refresh, 5000);
+    const heartbeat = setInterval(join, 25000);
+    return () => {
+      clearInterval(timer);
+      clearInterval(heartbeat);
+      events.forEach((e) => socket?.off(e, refresh));
+      socket?.off('connect', join);
+      socket?.off('disconnect', leave);
+      leave();
+    };
+  }, [sessionId, socket]);
+  const others = viewers.filter((v) => v.tracking && v.userId !== currentUserId);
+  if (!others.length) return null;
   return (
-    <div className="bg-bg-secondary border border-border rounded-lg p-4" role="region" aria-label="Active viewers">
-      <h3 className="text-xs font-semibold text-text-tertiary uppercase tracking-wider mb-3" id="active-viewers-heading">
-        Active Viewers
-      </h3>
-      <div className="space-y-2" role="list" aria-labelledby="active-viewers-heading">
-        {currentUser && (
-          <div 
-            className="flex items-center justify-between text-sm"
-            role="listitem"
-            aria-label={`You, ${currentUser.user.username}${currentUser.canMarkPoints ? ', can mark points' : ''}`}
-          >
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 bg-[#22c55e] rounded-full" aria-hidden="true" />
-              <span className="text-text-primary">
-                {currentUser.user.username}
-              </span>
-            </div>
-            {currentUser.canMarkPoints && (
-              <span className="text-xs text-accent-secondary" aria-label="Can mark points">
-                Can Mark
-              </span>
-            )}
-          </div>
-        )}
-        {activeViewers.length > 0 ? (
-          activeViewers.map((viewer) => (
-            <div
-              key={viewer.user.id}
-              className="flex items-center justify-between text-sm"
-              role="listitem"
-              aria-label={`${viewer.user.username}${viewer.canMarkPoints ? ', can mark points' : ''}`}
-            >
-              <div className="flex items-center gap-2">
-                <div className="w-2 h-2 bg-[#22c55e] rounded-full" aria-hidden="true" />
-                <span className="text-text-primary">{viewer.user.username}</span>
-              </div>
-              {viewer.canMarkPoints && (
-                <span className="text-xs text-accent-secondary" aria-label="Can mark points">
-                  Can Mark
-                </span>
-              )}
-            </div>
-          ))
-        ) : (
-          <div className="text-sm text-text-secondary py-2" role="status" aria-live="polite">
-            {currentUser ? 'No other viewers' : 'No active viewers'}
-          </div>
-        )}
-      </div>
-    </div>
+    <span className="tracking-now" title={others.map((v) => v.name).join(', ') + ' tracking'}>
+      ● {others.length === 1 ? others[0].name : others.length} tracking
+    </span>
   );
-};
-
+}

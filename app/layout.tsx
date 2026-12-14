@@ -24,7 +24,7 @@ export default function RootLayout({
               {children}
             </LeagueProvider>
           </SessionProvider>
-          <Toaster position="top-right" />
+          <Toaster theme="dark" position="top-right" />
         </ErrorBoundary>
       </body>
     </html>

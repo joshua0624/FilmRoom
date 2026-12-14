@@ -167,6 +167,9 @@ export async function DELETE(
       return NextResponse.json({ error: 'Team not found or unauthorized' }, { status: 404 });
     }
 
+    if (await prisma.filmSession.count({ where: { OR: [{ teamAId: id }, { teamBId: id }] } })) {
+      return NextResponse.json({ error: 'This team has recorded games. Start a new season to keep its history.' }, { status: 409 });
+    }
     await prisma.team.delete({
       where: { id },
     });

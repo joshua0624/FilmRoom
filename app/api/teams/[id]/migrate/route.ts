@@ -1,3 +1,4 @@
+import { currentSeason } from '@/lib/seasons';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
@@ -61,11 +62,15 @@ export async function PATCH(
       );
     }
 
+    if (await prisma.filmSession.count({ where: { OR: [{ teamAId: id }, { teamBId: id }] } })) {
+      return NextResponse.json({ error: 'Keep historical teams in their original league.' }, { status: 409 });
+    }
     // Update team's league
     const updatedTeam = await prisma.team.update({
       where: { id },
       data: {
         leagueId: targetLeagueId,
+        seasonId: (await currentSeason(targetLeagueId)).id,
       },
       include: {
         creator: {

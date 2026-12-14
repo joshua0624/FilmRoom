@@ -1,3 +1,4 @@
+import { currentSeason, seasonFilter } from '@/lib/seasons';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
@@ -42,32 +43,9 @@ export async function GET(request: NextRequest) {
       const teams = await prisma.team.findMany({
         where: {
           leagueId,
+          ...await seasonFilter(leagueId, searchParams.get('season')),
         },
-        include: {
-          creator: {
-            select: {
-              id: true,
-              username: true,
-            },
-          },
-          members: {
-            include: {
-              user: {
-                select: {
-                  id: true,
-                  username: true,
-                },
-              },
-            },
-          },
-          players: true,
-          _count: {
-            select: {
-              members: true,
-              players: true,
-            },
-          },
-        },
+        select: { id: true, name: true, color: true, season: { select: { name: true } } },
         orderBy: {
           createdAt: 'desc',
         },
@@ -76,13 +54,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(teams);
     }
 
+    if (leagueId && !await isLeagueMember(session.user.id, leagueId))
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+
     // For regular users
     // If leagueId is provided, return all teams in the league
     // If no leagueId, return only teams the user is part of
     const teams = await prisma.team.findMany({
       where: leagueId
         ? {
-            // Return all teams in the league
+            ...await seasonFilter(leagueId, searchParams.get('season')),
             leagueId,
           }
         : {
@@ -99,6 +80,7 @@ export async function GET(request: NextRequest) {
             ],
           },
       include: {
+        season: { select: { name: true } },
         creator: {
           select: {
             id: true,
@@ -173,6 +155,7 @@ export async function POST(request: NextRequest) {
 
     const team = await prisma.team.create({
       data: {
+        seasonId: (await currentSeason(leagueId)).id,
         name,
         color,
         leagueId,

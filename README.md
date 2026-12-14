@@ -6,22 +6,19 @@ Ultimate Frisbee Film Review Platform
 
 ### Prerequisites
 
-- Node.js 18+ 
+- Node.js 22.13+ for the test runner
 - PostgreSQL database
 
 ### Setup
 
 1. Install dependencies:
 ```bash
-npm install
+npm ci
 ```
 
-2. Copy environment variables:
-```bash
-cp .env.local.example .env.local
-```
+2. Create an untracked `.env` file in the project root.
 
-3. Update `.env.local` with your database URL and NextAuth secret:
+3. Update `.env` with your database URL and NextAuth secret:
    - `DATABASE_URL`: Your PostgreSQL connection string
    - `NEXTAUTH_SECRET`: Generate with `openssl rand -base64 32`
    - `NEXTAUTH_URL`: Your app URL (e.g., `http://localhost:3000`)
@@ -31,10 +28,7 @@ cp .env.local.example .env.local
 npm run prisma:generate
 ```
 
-5. Run database migrations:
-```bash
-npm run prisma:migrate
-```
+5. For an **empty disposable development database only**, initialize from the current schema with `npx prisma db push`. The original baseline migration is empty and cannot create the historical tables. For existing data, see [scoring migration notes](docs/scoring.md).
 
 6. Start the development server:
 ```bash
@@ -56,3 +50,5 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 See the development plan for detailed architecture and implementation phases.
 
+
+See [local backup and restore instructions](docs/backups.md).

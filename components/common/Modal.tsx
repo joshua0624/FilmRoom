@@ -1,9 +1,8 @@
 'use client';
 
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { Button } from './Button';
 
 interface ModalProps {
   isOpen: boolean;
@@ -11,6 +10,7 @@ interface ModalProps {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  drawer?: boolean;
   maxWidth?: string;
 }
 
@@ -20,22 +20,26 @@ export const Modal = ({
   title,
   children,
   footer,
+  drawer,
   maxWidth = '500px',
 }: ModalProps) => {
+  const dialog = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
+    if (!isOpen) return;
+    const previous = document.activeElement;
+    dialog.current?.focus();
     return () => {
-      document.body.style.overflow = 'unset';
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
     };
   }, [isOpen]);
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (!isOpen || Array.from(document.querySelectorAll('[role=dialog]')).at(-1) !== dialog.current)
+        return;
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
         onClose();
       }
     };
@@ -47,16 +51,22 @@ export const Modal = ({
 
   const modalContent = (
     <div
-      className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50"
+      className={
+        drawer
+          ? 'drawer fixed inset-0 flex'
+          : 'fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50'
+      }
       style={{ zIndex: 100002 }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
         }
       }}
+      ref={dialog}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
     >
       <div
         className="bg-bg-secondary border border-border rounded-xl p-6 w-full max-h-[90vh] overflow-y-auto"
@@ -65,10 +75,7 @@ export const Modal = ({
       >
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
-          <h2
-            id="modal-title"
-            className="text-2xl font-semibold text-text-primary"
-          >
+          <h2 id={titleId} className="text-2xl font-semibold text-text-primary">
             {title}
           </h2>
           <button
@@ -95,5 +102,3 @@ export const Modal = ({
 
   return null;
 };
-
-

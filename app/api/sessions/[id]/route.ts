@@ -1,3 +1,5 @@
+import { roomTicket } from '@/lib/room';
+import { attendanceFor } from '@/lib/attendance';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
@@ -11,6 +13,9 @@ export async function GET(
     const { id } = await params;
     const session = await getSession();
 
+    if (!session?.user.id || session.user.isGuest)
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    const userId = session.user.id;
     const filmSession = await prisma.filmSession.findUnique({
       where: { id },
       include: {
@@ -22,7 +27,7 @@ export async function GET(
             players: {
               select: {
                 id: true,
-                name: true,
+                name: true, athleteId: true,
               },
             },
           },
@@ -35,7 +40,7 @@ export async function GET(
             players: {
               select: {
                 id: true,
-                name: true,
+                name: true, athleteId: true,
               },
             },
           },
@@ -46,7 +51,9 @@ export async function GET(
             username: true,
           },
         },
+        attendance: { select: { athleteId: true } },
         points: {
+          where: { deletedAt: null },
           include: {
             markedBy: {
               select: {
@@ -60,6 +67,10 @@ export async function GET(
           },
         },
         notes: {
+          where: { OR: [
+            { visibility: 'PUBLIC' }, { createdByUserId: userId },
+            { createdBy: { teamMemberships: { some: { team: { members: { some: { userId } } } } } } },
+          ] },
           include: {
             createdBy: {
               select: {
@@ -82,23 +93,11 @@ export async function GET(
       );
     }
 
-    // Check if user has access (creator or member of any team in the league)
-    if (session?.user?.id) {
-      const hasAccess =
-        filmSession.creatorId === session.user.id ||
-        await isLeagueMember(session.user.id, filmSession.leagueId);
-
-      if (!hasAccess) {
-        return NextResponse.json(
-          { error: 'Access denied' },
-          { status: 403 }
-        );
-      }
-    } else {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!await isLeagueMember(userId, filmSession.leagueId)) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
     }
 
-    return NextResponse.json(filmSession);
+    return NextResponse.json({ ...filmSession, ticket: roomTicket(filmSession.id, true) });
   } catch (error) {
     console.error('Error fetching session:', error);
     return NextResponse.json(
@@ -131,7 +130,7 @@ export async function DELETE(
       );
     }
 
-    if (filmSession.creatorId !== session.user.id) {
+    if (session.user.isRoster || !await isLeagueAdmin(session.user.id, filmSession.leagueId)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -175,7 +174,7 @@ export async function PATCH(
     // Only creator or league admin can edit session
     const isCreator = filmSession.creatorId === session.user.id;
     const isAdmin = await isLeagueAdmin(session.user.id, filmSession.leagueId);
-    if (!isCreator && !isAdmin) {
+    if ((!isCreator || !await isLeagueMember(session.user.id, filmSession.leagueId)) && !isAdmin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -205,6 +204,22 @@ export async function PATCH(
       data.countTowardsStats = countTowardsStats;
     }
 
+    if (body.absentPlayerIds !== undefined) {
+      const { teamAId, teamBId } = filmSession;
+      const present = await attendanceFor(teamAId, teamBId, body.absentPlayerIds);
+      if (!present) return NextResponse.json({ error: 'Check attendance' }, { status: 400 });
+      // Do not erase past appearances for people no longer on the roster.
+      const roster = await prisma.player.findMany({
+        where: { teamId: { in: [teamAId, teamBId].filter((id): id is string => !!id) } },
+        select: { athleteId: true },
+      });
+      data.attendance = {
+        deleteMany: { athleteId: { in: roster.map(p => p.athleteId) } },
+        create: present,
+      };
+      data.attendanceRecorded = true;
+    }
+
     // Update session
     const updatedSession = await prisma.filmSession.update({
       where: { id },
@@ -232,7 +247,7 @@ export async function PATCH(
         },
         _count: {
           select: {
-            points: true,
+            points: { where: { deletedAt: null } },
             notes: true,
           },
         },

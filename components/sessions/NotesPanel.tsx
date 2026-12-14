@@ -117,7 +117,7 @@ export const NotesPanel = ({
                     )}
                   </div>
                   <h4 className="font-medium text-text-primary text-sm mb-1">{note.title}</h4>
-                  <p className="text-sm text-text-secondary line-clamp-2 mb-2">{note.content}</p>
+                  <p className="text-sm text-text-secondary whitespace-pre-wrap break-words mb-2">{note.content}</p>
                   <div className="text-xs text-text-tertiary">
                     by {note.createdBy.username}
                   </div>

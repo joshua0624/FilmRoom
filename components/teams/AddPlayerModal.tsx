@@ -10,6 +10,8 @@ interface AddPlayerModalProps {
 }
 
 export const AddPlayerModal = ({ isOpen, onClose, onSuccess, teamId }: AddPlayerModalProps) => {
+  const [matches, setMatches] = useState<{ id: string; teams: string }[]>([]);
+  const [choice, setChoice] = useState('');
   const [name, setName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,15 +27,16 @@ export const AddPlayerModal = ({ isOpen, onClose, onSuccess, teamId }: AddPlayer
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, athleteId: choice === 'new' ? null : choice || undefined }),
       });
 
       if (!response.ok) {
         const data = await response.json();
+        if (data.matches) { setMatches(data.matches); return; }
         throw new Error(data.error || 'Failed to add player');
       }
 
-      setName('');
+      setMatches([]); setChoice(''); setName('');
       onSuccess();
       onClose();
     } catch (err) {
@@ -44,7 +47,7 @@ export const AddPlayerModal = ({ isOpen, onClose, onSuccess, teamId }: AddPlayer
   };
 
   const handleClose = () => {
-    setName('');
+    setMatches([]); setChoice(''); setName('');
     setError(null);
     onClose();
   };
@@ -53,7 +56,7 @@ export const AddPlayerModal = ({ isOpen, onClose, onSuccess, teamId }: AddPlayer
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+      <div className="bg-white text-gray-900 rounded-lg shadow-xl w-full max-w-md p-6">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">Add Player</h2>
         
         <form onSubmit={handleSubmit}>
@@ -65,13 +68,21 @@ export const AddPlayerModal = ({ isOpen, onClose, onSuccess, teamId }: AddPlayer
               type="text"
               id="name"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setMatches([]); setChoice(''); setName(e.target.value); }}
               required
               className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               placeholder="Enter player name"
             />
           </div>
 
+          {matches.length > 0 && <label className="block mb-4 text-gray-900">
+            Is this a returning player?
+            <select required value={choice} className="block w-full py-2 border rounded" onChange={e => setChoice(e.target.value)}>
+              <option value="">Select previous team</option>
+              {matches.map(m => <option key={m.id} value={m.id}>{m.teams}</option>)}
+              <option value="new">Different person with the same name</option>
+            </select>
+          </label>}
           {error && (
             <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm">
               {error}

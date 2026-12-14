@@ -6,22 +6,25 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DATABASE_URL")
 }
 
 model User {
-  id           String    @id @default(cuid())
-  username     String    @unique
+  rosterId     String?         @unique
+  roster       Player?         @relation(fields: [rosterId], references: [id], onDelete: SetNull)
+  revisions    PointRevision[]
+  id           String          @id @default(cuid())
+  username     String          @unique
   passwordHash String
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime        @default(now())
 
-  createdTeams      Team[]          @relation("TeamCreator")
-  createdLeagues    League[]        @relation("LeagueCreator")
+  createdTeams      Team[]         @relation("TeamCreator")
+  createdLeagues    League[]       @relation("LeagueCreator")
   teamMemberships   TeamMember[]
   leagueMemberships LeagueMember[]
-  createdSessions   FilmSession[]   @relation("SessionCreator")
+  createdSessions   FilmSession[]  @relation("SessionCreator")
   markedPoints      Point[]
   createdNotes      Note[]
   activeViewers     ActiveViewer[]
@@ -29,7 +32,23 @@ model User {
   @@map("users")
 }
 
+model Season {
+  id        String        @id @default(cuid())
+  name      String
+  leagueId  String
+  league    League        @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+  invite    String        @unique @default(uuid())
+  teams     Team[]
+  games     FilmSession[]
+
+  @@unique([leagueId, name])
+  @@map("seasons")
+}
+
 model Team {
+  seasonId  String
+  season    Season   @relation(fields: [seasonId], references: [id])
   id        String   @id @default(cuid())
   name      String
   color     String
@@ -37,13 +56,14 @@ model Team {
   leagueId  String
   createdAt DateTime @default(now())
 
-  creator       User          @relation("TeamCreator", fields: [creatorId], references: [id], onDelete: Cascade)
-  league        League        @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  members       TeamMember[]
-  players       Player[]
-  sessionsAsA   FilmSession[] @relation("TeamA")
-  sessionsAsB   FilmSession[] @relation("TeamB")
+  creator     User          @relation("TeamCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  league      League        @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  members     TeamMember[]
+  players     Player[]
+  sessionsAsA FilmSession[] @relation("TeamA")
+  sessionsAsB FilmSession[] @relation("TeamB")
 
+  @@index([seasonId])
   @@map("teams")
 }
 
@@ -60,58 +80,114 @@ model TeamMember {
   @@map("team_members")
 }
 
+// Identity survives roster changes. Player represents one team membership.
+model Athlete {
+  id         String       @id @default(cuid())
+  name       String
+  rosters    Player[]
+  goals      Point[]      @relation("Goals")
+  assists    Point[]      @relation("Assists")
+  attendance Attendance[]
+
+  @@map("athletes")
+}
+
+model Attendance {
+  sessionId String
+  athleteId String
+  teamId    String
+  session   FilmSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  athlete   Athlete     @relation(fields: [athleteId], references: [id])
+
+  @@id([sessionId, athleteId])
+  @@map("attendance")
+}
+
 model Player {
-  id     String @id @default(cuid())
-  teamId String
-  name   String
+  contributor User?
+  athleteId   String
+  athlete     Athlete @relation(fields: [athleteId], references: [id])
+  id          String  @id @default(cuid())
+  teamId      String
+  name        String
 
   team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
 
+  @@unique([teamId, athleteId])
   @@map("players")
 }
 
 model FilmSession {
-  id              String    @id @default(cuid())
-  youtubeUrl      String
-  teamAId         String?
-  teamBId         String?
-  teamACustomName String?
-  teamBCustomName String?
-  teamAColor      String
-  teamBColor      String
-  creatorId       String
-  leagueId        String
-  week            Int?
-  countTowardsStats Boolean @default(true)
-  createdAt       DateTime  @default(now())
-  shareToken      String    @unique
+  seasonId           String
+  season             Season       @relation(fields: [seasonId], references: [id])
+  attendance         Attendance[]
+  attendanceRecorded Boolean      @default(false)
+  id                 String       @id @default(cuid())
+  youtubeUrl         String
+  teamAId            String?
+  teamBId            String?
+  teamACustomName    String?
+  teamBCustomName    String?
+  teamAColor         String
+  teamBColor         String
+  creatorId          String
+  leagueId           String
+  week               Int?
+  countTowardsStats  Boolean      @default(true)
+  createdAt          DateTime     @default(now())
+  shareToken         String       @unique
 
-  teamA       Team?         @relation("TeamA", fields: [teamAId], references: [id], onDelete: SetNull)
-  teamB       Team?         @relation("TeamB", fields: [teamBId], references: [id], onDelete: SetNull)
-  creator     User          @relation("SessionCreator", fields: [creatorId], references: [id], onDelete: Cascade)
-  league      League        @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  points      Point[]
-  notes       Note[]
+  teamA         Team?          @relation("TeamA", fields: [teamAId], references: [id], onDelete: SetNull)
+  teamB         Team?          @relation("TeamB", fields: [teamBId], references: [id], onDelete: SetNull)
+  creator       User           @relation("SessionCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  league        League         @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  points        Point[]
+  notes         Note[]
   activeViewers ActiveViewer[]
 
+  @@index([seasonId])
   @@map("film_sessions")
 }
 
+model PointRevision {
+  id        String   @id @default(cuid())
+  pointId   String
+  point     Point    @relation(fields: [pointId], references: [id], onDelete: Cascade)
+  actorId   String
+  actor     User     @relation(fields: [actorId], references: [id])
+  action    String
+  before    Json?
+  after     Json?
+  version   Int
+  createdAt DateTime @default(now())
+
+  @@unique([pointId, version])
+  @@map("point_revisions")
+}
+
 model Point {
-  id              String   @id @default(cuid())
-  sessionId       String
-  timestamp       Decimal  @db.Decimal(10, 2)
-  teamId          String?
-  teamIdentifier  String   // "A" or "B"
-  scorerName      String?
-  assisterName    String?
-  notes           String?
-  markedByUserId  String
-  createdAt       DateTime @default(now())
+  revisions      PointRevision[]
+  version        Int             @default(0)
+  deletedAt      DateTime?
+  scorerId       String?
+  assisterId     String?
+  scorer         Athlete?        @relation("Goals", fields: [scorerId], references: [id], onDelete: Restrict)
+  assister       Athlete?        @relation("Assists", fields: [assisterId], references: [id], onDelete: Restrict)
+  id             String          @id @default(cuid())
+  sessionId      String
+  timestamp      Decimal         @db.Decimal(10, 2)
+  teamId         String?
+  teamIdentifier String // "A" or "B"
+  scorerName     String?
+  assisterName   String?
+  notes          String?
+  markedByUserId String
+  createdAt      DateTime        @default(now())
 
-  session     FilmSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  markedBy    User        @relation(fields: [markedByUserId], references: [id], onDelete: Cascade)
+  session  FilmSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  markedBy User        @relation(fields: [markedByUserId], references: [id], onDelete: Restrict)
 
+  @@index([sessionId, teamIdentifier, timestamp])
   @@map("points")
 }
 
@@ -131,18 +207,20 @@ model Note {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
-  session  FilmSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  createdBy User       @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  session   FilmSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  createdBy User        @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
 
   @@map("notes")
 }
 
 model ActiveViewer {
-  sessionId    String
-  userId       String
-  lastActive   DateTime @default(now())
-  canMarkPoints Boolean @default(false)
-  joinedAt     DateTime @default(now())
+  lastScoredAt  DateTime?
+  socketId      String?
+  sessionId     String
+  userId        String
+  lastActive    DateTime  @default(now())
+  canMarkPoints Boolean   @default(false)
+  joinedAt      DateTime  @default(now())
 
   session FilmSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -152,6 +230,7 @@ model ActiveViewer {
 }
 
 model League {
+  seasons      Season[]
   id           String   @id @default(cuid())
   name         String
   creatorId    String
@@ -159,7 +238,7 @@ model League {
   isPublic     Boolean  @default(true)
   createdAt    DateTime @default(now())
 
-  creator  User            @relation("LeagueCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  creator  User           @relation("LeagueCreator", fields: [creatorId], references: [id], onDelete: Cascade)
   teams    Team[]
   sessions FilmSession[]
   admins   LeagueMember[]
@@ -179,4 +258,3 @@ model LeagueMember {
   @@id([leagueId, userId])
   @@map("league_members")
 }
-

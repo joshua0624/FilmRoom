@@ -72,15 +72,9 @@ export function LeagueProvider({ children }: { children: ReactNode }) {
       const data = await response.json();
       setLeagues(data);
 
-      // If no active league is set but we have leagues, set the first one
-      if (!activeLeague && data.length > 0) {
-        setActiveLeague(data[0]);
-      }
-
-      // If active league is set but not in the list, clear it
-      if (activeLeague && !data.find((l: League) => l.id === activeLeague.id)) {
-        setActiveLeague(null);
-      }
+      const saved = localStorage.getItem(STORAGE_KEY);
+      const selected = saved ? data.find((l: League) => l.id === JSON.parse(saved).id) : null;
+      setActiveLeague(selected ?? data[0] ?? null);
     } catch (error) {
       console.error('Error fetching leagues:', error);
       setLeagues([]);

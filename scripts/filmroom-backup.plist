@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>app.filmroom.backup</string>
+  <key>WorkingDirectory</key><string>__HOME__/Library/Application Support/FilmRoom</string>
+  <key>ProgramArguments</key><array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>backup-filmroom.mjs</string>
+    <string>--if-stale</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/opt/libpq/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+    <key>VERCEL_TELEMETRY_DISABLED</key><string>1</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>StartCalendarInterval</key><dict>
+    <key>Hour</key><integer>3</integer><key>Minute</key><integer>15</integer>
+  </dict>
+  <key>StandardOutPath</key><string>__HOME__/Library/Application Support/FilmRoom/backup.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Application Support/FilmRoom/backup.log</string>
+</dict></plist>
